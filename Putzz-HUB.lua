@@ -1,1 +1,2300 @@
-do local Players=game:GetService("Players");local RunService=game:GetService("RunService");local TweenService=game:GetService("TweenService");local UserInputService=game:GetService("UserInputService");local Camera=workspace.CurrentCamera;local LocalPlayer=Players.LocalPlayer;local HttpService=game:GetService("HttpService");local Lighting=game:GetService("Lighting");local TeleportService=game:GetService("TeleportService");local VirtualUser=game:GetService("VirtualUser");local function detectExecutor() local executorName="Unknown Executor";local executors={{name="Delta",check=function() return syn and syn.request and syn.crypt ;end},{name="Arceus X",check=function() return game:GetService("CoreGui"):FindFirstChild("Arceus X V2") or (identifyexecutor and (identifyexecutor()=="Arceus X")) ;end},{name="CodeX",check=function() return CodeX and CodeX.Execute ;end},{name="Hydrogen",check=function() return isfile and readfile and writefile and  not syn ;end},{name="Fluxus",check=function() return fluxus and fluxus.ismobile ;end},{name="Krnl",check=function() return krnl and krnl.loadlibrary ;end},{name="ScriptWare",check=function() return scriptware and scriptware.loader ;end},{name="Synapse X",check=function() return syn and syn.crypt and syn.request ;end},{name="Evon",check=function() return evon and evon.execute ;end},{name="Vega X",check=function() return game:GetService("CoreGui"):FindFirstChild("Vega Hub");end},{name="Swift",check=function() return Swift and Swift.Execute ;end},{name="Nexus",check=function() return Nexus and Nexus.Load ;end}};for _,exec in ipairs(executors) do local success,result=pcall(exec.check);if (success and result) then executorName=exec.name;break;end end local success,idName=pcall(function() if identifyexecutor then return identifyexecutor();end return nil;end);if (success and idName and (idName~="")) then executorName=idName;end return executorName;end local userExecutor=detectExecutor();local FIREBASE_URL="https://key-database-701af-default-rtdb.asia-southeast1.firebasedatabase.app/keys.json";local WEBSITE_URL="https://drip-client-get-key.vercel.app/";local SAVE_FILE="drip_key_data.txt";local activeKeys={};local currentUserKey=nil;local keyExpiryTime=0;local keyJenis="";local keyValidGlobal=false;local infoKeyCountdownLabel=nil;local mainWindowLoaded=false;local keyWindowRef=nil;local function loadKeyData() if (isfile and isfile(SAVE_FILE)) then local success,content=pcall(function() return readfile(SAVE_FILE);end);if (success and content and (content~="")) then local success2,data=pcall(function() return HttpService:JSONDecode(content);end);if success2 then activeKeys=data;end end end end local function saveKeyData() if writefile then local success,json=pcall(function() return HttpService:JSONEncode(activeKeys);end);if success then writefile(SAVE_FILE,json);end end end local function getKeysFromFirebase() local success,data=pcall(function() return game:HttpGet(FIREBASE_URL);end);if (success and data) then local success2,jsonData=pcall(function() return HttpService:JSONDecode(data);end);if (success2 and jsonData) then local keysArray={};for _,keyData in pairs(jsonData) do table.insert(keysArray,keyData);end return keysArray;end end return nil;end local function getTimeRemaining(expiryTimestamp) local currentTime=os.time();local remaining=expiryTimestamp-currentTime ;if (remaining<=0) then return 0,0,0,0,"EXPIRED";end local days=math.floor(remaining/86400 );local hours=math.floor((remaining%86400)/3600 );local minutes=math.floor((remaining%3600)/60 );local seconds=remaining%60 ;return days,hours,minutes,seconds,string.format("%d Hari %02d Jam %02d Menit %02d Detik",days,hours,minutes,seconds);end local function checkKeyExpiry(inputKey) loadKeyData();local keysData=getKeysFromFirebase();if  not keysData then return false,"Gagal mengambil data server";end local foundData=nil;for _,keyData in ipairs(keysData) do if (keyData.key==inputKey) then foundData=keyData;break;end end if  not foundData then return false,"KEY TIDAK TERDAFTAR!";end if (foundData.status and (foundData.status~="aktif")) then return false,"KEY TIDAK AKTIF!";end local currentTime=os.time();local expiryTime=nil;local keyJenisData=foundData.jenis or "1 HARI" ;if (foundData.expiry_timestamp and (foundData.expiry_timestamp~=nil)) then expiryTime=math.floor(foundData.expiry_timestamp/1000 );if (currentTime>expiryTime) then return false,"KEY SUDAH EXPIRED!";end elseif (keyJenisData=="PERMANEN") then expiryTime=math.huge;elseif (activeKeys[inputKey] and activeKeys[inputKey].expiryTime) then expiryTime=activeKeys[inputKey].expiryTime;if (currentTime>expiryTime) then return false,"KEY SUDAH EXPIRED!";end else local expiryDays=1;if (keyJenisData=="1 JAM") then expiryDays=1/24 ;elseif (keyJenisData=="1 HARI") then expiryDays=1;elseif (keyJenisData=="2 HARI") then expiryDays=2;elseif (keyJenisData=="3 HARI") then expiryDays=3;elseif (keyJenisData=="7 HARI") then expiryDays=7;elseif (keyJenisData=="30 HARI") then expiryDays=30;end expiryTime=currentTime + math.floor(expiryDays * 86400 ) ;end activeKeys[inputKey]={firstUsed=(activeKeys[inputKey] and activeKeys[inputKey].firstUsed) or currentTime ,key=inputKey,expiryTime=expiryTime,jenis=keyJenisData,expiry_timestamp_ms=foundData.expiry_timestamp};saveKeyData();keyExpiryTime=expiryTime;keyJenis=keyJenisData;currentUserKey=inputKey;keyValidGlobal=true;local _,_,_,_,timeStr=getTimeRemaining(expiryTime);return true,"VALID! Sisa: "   .. timeStr ;end task.spawn(function() while true do task.wait(60);if ( not keyValidGlobal or  not currentUserKey) then continue;end local ok,keysData=pcall(function() return getKeysFromFirebase();end);if  not (ok and keysData) then continue;end for _,keyData in ipairs(keysData) do if (keyData.key==currentUserKey) then if (keyData.expiry_timestamp and (keyData.expiry_timestamp~=nil)) then local newExpiry=math.floor(keyData.expiry_timestamp/1000 );if (newExpiry~=keyExpiryTime) then keyExpiryTime=newExpiry;if activeKeys[currentUserKey] then activeKeys[currentUserKey].expiryTime=newExpiry;activeKeys[currentUserKey].expiry_timestamp_ms=keyData.expiry_timestamp;pcall(saveKeyData);end end end if (keyData.status and (keyData.status~="aktif")) then keyValidGlobal=false;end break;end end end end);local espEnabled=false;local lineEnabled=false;local lineColor=Color3.fromRGB(255,255,255);local skeletonEnabled=false;local espNameEnabled=false;local espHealthEnabled=false;local ESPTable={};local SkeletonESP={};local espNameColor=Color3.fromRGB(255,255,255);local chamsEnabled=false;local chamsColor=Color3.fromRGB(0,255,0);local chamsTransparency=0.2;local chamsParts={};local chamsConnections={};local playerCounterEnabled=false;local enemyCountText=nil;local autoParryEnabled=false;local parryDistance=8;local parryCooldown=0.5;local lastParryTime=0;local parryConnection=nil;local noclipEnabled=false;local noclipConnection=nil;local speedEnabled=false;local normalSpeed=16;local fastSpeed=60;local jumpPowerEnabled=false;local jumpPowerValue=50;local infinityJumpEnabled=false;local antiDamageEnabled=false;local antiDamageConnection=nil;local spinEnabled=false;local spinSpeed=50;local spinConnection=nil;local spinDirection=1;local invisibleEnabled=false;local invisibleConnection=nil;local invisibleParts={};local invisibleRootPart=nil;local invisibleHumanoid=nil;local skeletonColor=Color3.fromRGB(0,255,0);local boxColor=Color3.fromRGB(255,255,255);local MAX_ESP_DISTANCE=200000;local fullBrightEnabled=false;local originalBrightness=Lighting.Brightness;local originalClockTime=Lighting.ClockTime;local originalAmbient=Lighting.Ambient;local originalColorShift_Bottom=Lighting.ColorShift_Bottom;local originalColorShift_Top=Lighting.ColorShift_Top;local originalOutdoorAmbient=Lighting.OutdoorAmbient;local noFogEnabled=false;local originalFogEnd=Lighting.FogEnd;local originalFogStart=Lighting.FogStart;local originalFogColor=Lighting.FogColor;local function startNoclip() if noclipConnection then noclipConnection:Disconnect();end noclipConnection=RunService.Stepped:Connect(function() if (noclipEnabled and LocalPlayer.Character) then for _,p in pairs(LocalPlayer.Character:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false;end end end end);end local function stopNoclip() if noclipConnection then noclipConnection:Disconnect();noclipConnection=nil;end end local function toggleSpin(state) spinEnabled=state;if spinConnection then spinConnection:Disconnect();spinConnection=nil;end if state then spinConnection=RunService.Heartbeat:Connect(function() if (spinEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")) then LocalPlayer.Character.HumanoidRootPart.CFrame*=CFrame.Angles(0,math.rad(spinSpeed * spinDirection ),0) end end);end end local function toggleInvisible(state) invisibleEnabled=state;if invisibleConnection then invisibleConnection:Disconnect();invisibleConnection=nil;end if (state and LocalPlayer.Character) then invisibleParts={};invisibleRootPart=LocalPlayer.Character:FindFirstChild("HumanoidRootPart");invisibleHumanoid=LocalPlayer.Character:FindFirstChildOfClass("Humanoid");for _,v in pairs(LocalPlayer.Character:GetDescendants()) do if (v:IsA("BasePart") and (v.Transparency==0)) then table.insert(invisibleParts,{part=v,origTrans=v.Transparency});v.Transparency=0.5;end end invisibleConnection=RunService.Heartbeat:Connect(function() if (invisibleEnabled and invisibleRootPart and invisibleHumanoid) then local oldCF=invisibleRootPart.CFrame;local oldOffset=invisibleHumanoid.CameraOffset;local hideCF=oldCF * CFrame.new(0, -500000,0) ;invisibleRootPart.CFrame=hideCF;invisibleHumanoid.CameraOffset=hideCF:ToObjectSpace(CFrame.new(oldCF.Position)).Position;RunService.RenderStepped:Wait();invisibleRootPart.CFrame=oldCF;invisibleHumanoid.CameraOffset=oldOffset;end end);else if LocalPlayer.Character then for _,data in pairs(invisibleParts) do pcall(function() if (data.part and data.part.Parent) then data.part.Transparency=data.origTrans;end end);end for _,v in pairs(LocalPlayer.Character:GetDescendants()) do if (v:IsA("BasePart") and (v.Transparency==0.5)) then v.Transparency=0;end end end invisibleParts={};invisibleRootPart=nil;invisibleHumanoid=nil;end end local function applyChams(player) if (player==LocalPlayer) then return;end local char=player.Character;if  not char then return;end pcall(function() local old=char:FindFirstChild("ChamsHighlight");if old then old:Destroy();end local hl=Instance.new("Highlight");hl.Name="ChamsHighlight";hl.FillColor=chamsColor;hl.FillTransparency=chamsTransparency;hl.OutlineColor=Color3.fromRGB(255,255,255);hl.OutlineTransparency=0;hl.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop;hl.Adornee=char;hl.Parent=char;chamsParts[player]=hl;end);end local function removeChams(player) if  not player then return;end local hl=chamsParts[player];if hl then pcall(function() hl:Destroy();end);end chamsParts[player]=nil;if player.Character then local stray=player.Character:FindFirstChild("ChamsHighlight");if stray then pcall(function() stray:Destroy();end);end end end local function toggleChams(state) chamsEnabled=state;if state then for _,player in pairs(Players:GetPlayers()) do if (player~=LocalPlayer) then applyChams(player);end end local conn=Players.PlayerAdded:Connect(function(player) player.CharacterAdded:Connect(function() task.wait(0.5);if (chamsEnabled and (player~=LocalPlayer)) then applyChams(player);end end);if (chamsEnabled and (player~=LocalPlayer)) then task.wait(0.5);applyChams(player);end end);table.insert(chamsConnections,conn);local conn2=Players.PlayerRemoving:Connect(function(player) removeChams(player);end);table.insert(chamsConnections,conn2);else for _,player in pairs(Players:GetPlayers()) do removeChams(player);end for _,conn in pairs(chamsConnections) do pcall(function() conn:Disconnect();end);end chamsConnections={};end end local function toggleFullBright(state) fullBrightEnabled=state;if state then originalBrightness=Lighting.Brightness;originalClockTime=Lighting.ClockTime;originalAmbient=Lighting.Ambient;originalColorShift_Bottom=Lighting.ColorShift_Bottom;originalColorShift_Top=Lighting.ColorShift_Top;originalOutdoorAmbient=Lighting.OutdoorAmbient;Lighting.Brightness=2;Lighting.ClockTime=14;Lighting.Ambient=Color3.fromRGB(178,178,178);Lighting.ColorShift_Bottom=Color3.fromRGB(0,0,0);Lighting.ColorShift_Top=Color3.fromRGB(0,0,0);Lighting.OutdoorAmbient=Color3.fromRGB(178,178,178);Lighting.GlobalShadows=false;Lighting.FogEnd=100000;for _,v in pairs(Lighting:GetChildren()) do if (v:IsA("Atmosphere") or v:IsA("ColorCorrectionEffect") or v:IsA("BlurEffect")) then v.Enabled=false;end end else Lighting.Brightness=originalBrightness;Lighting.ClockTime=originalClockTime;Lighting.Ambient=originalAmbient;Lighting.ColorShift_Bottom=originalColorShift_Bottom;Lighting.ColorShift_Top=originalColorShift_Top;Lighting.OutdoorAmbient=originalOutdoorAmbient;Lighting.GlobalShadows=true;Lighting.FogEnd=originalFogEnd or 1000 ;for _,v in pairs(Lighting:GetChildren()) do if (v:IsA("Atmosphere") or v:IsA("ColorCorrectionEffect") or v:IsA("BlurEffect")) then v.Enabled=true;end end end end local originalAtmosphereDensity=nil;local originalAtmosphereHaze=nil;local function toggleNoFog(state) noFogEnabled=state;if state then originalFogEnd=Lighting.FogEnd;originalFogStart=Lighting.FogStart;originalFogColor=Lighting.FogColor;Lighting.FogEnd=10000000;Lighting.FogStart=10000000;for _,v in pairs(Lighting:GetChildren()) do if v:IsA("Atmosphere") then originalAtmosphereDensity=v.Density;originalAtmosphereHaze=v.Haze;v.Density=0;v.Haze=0;end end else Lighting.FogEnd=originalFogEnd or 1000 ;Lighting.FogStart=originalFogStart or 0 ;Lighting.FogColor=originalFogColor or Color3.fromRGB(127,127,127) ;for _,v in pairs(Lighting:GetChildren()) do if v:IsA("Atmosphere") then v.Density=originalAtmosphereDensity or 0.3 ;v.Haze=originalAtmosphereHaze or 0 ;end end end end local function rejoinServer() if Rayfield then Rayfield:Notify({Title="Rejoin",Content="Sedang merejoin server...",Duration=3,Image=4483362458});end task.wait(1);if ( #Players:GetPlayers()<=1) then LocalPlayer:Kick("\nRejoining...");task.wait(0.5);TeleportService:Teleport(game.PlaceId,LocalPlayer);else TeleportService:TeleportToPlaceInstance(game.PlaceId,game.JobId,LocalPlayer);end end local function serverHop() if Rayfield then Rayfield:Notify({Title="Server Hop",Content="Mencari server baru...",Duration=3,Image=4483362458});end task.wait(1);local success,err=pcall(function() local serverList={};local req=game:HttpGet("https://games.roblox.com/v1/games/"   .. game.PlaceId   .. "/servers/Public?sortOrder=Asc&limit=100" );local decoded=HttpService:JSONDecode(req);if (decoded and decoded.data) then for _,server in ipairs(decoded.data) do if ((server.playing<server.maxPlayers) and (server.id~=game.JobId)) then table.insert(serverList,server.id);end end end if ( #serverList>0) then TeleportService:TeleportToPlaceInstance(game.PlaceId,serverList[math.random(1, #serverList)],LocalPlayer);else error("Tidak menemukan server alternatif.");end end);if  not success then if Rayfield then Rayfield:Notify({Title="Server Hop",Content="Mencoba metode alternatif...",Duration=3,Image=4483362458});end task.wait(1);TeleportService:Teleport(game.PlaceId,LocalPlayer);end end local function toggleGodMode(state) antiDamageEnabled=state;if antiDamageConnection then antiDamageConnection:Disconnect();antiDamageConnection=nil;end if state then antiDamageConnection=RunService.Heartbeat:Connect(function() if (antiDamageEnabled and LocalPlayer.Character) then local humanoid=LocalPlayer.Character:FindFirstChildOfClass("Humanoid");if humanoid then if ((humanoid.Health>0) and (humanoid.Health<humanoid.MaxHealth)) then humanoid.Health=humanoid.MaxHealth;end end end end);end end UserInputService.JumpRequest:Connect(function() if (infinityJumpEnabled and LocalPlayer.Character) then local hum=LocalPlayer.Character:FindFirstChildOfClass("Humanoid");if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping);end end end);RunService.Heartbeat:Connect(function() if LocalPlayer.Character then local hum=LocalPlayer.Character:FindFirstChildOfClass("Humanoid");if (hum and jumpPowerEnabled) then hum.UseJumpPower=true;hum.JumpPower=jumpPowerValue;end end end);local function createPlayerCounter() if enemyCountText then pcall(function() enemyCountText:Remove();end);end enemyCountText=Drawing.new("Text");enemyCountText.Size=22;enemyCountText.Color=Color3.fromRGB(255,255,255);enemyCountText.Center=true;enemyCountText.Outline=true;enemyCountText.Position=Vector2.new(Camera.ViewportSize.X/2 ,55);enemyCountText.Visible=false;enemyCountText.Text="PLAYERS: 0";end local function createESP(player) if (player==LocalPlayer) then return;end local box=Drawing.new("Square");box.Thickness=1.8;box.Filled=false;box.Visible=false;box.Color=boxColor;local name=Drawing.new("Text");name.Size=15;name.Center=true;name.Outline=true;name.Visible=false;name.Color=espNameColor;local dist=Drawing.new("Text");dist.Size=12;dist.Center=true;dist.Outline=true;dist.Visible=false;dist.Color=Color3.fromRGB(200,200,200);local line=Drawing.new("Line");line.Thickness=1.8;line.Visible=false;line.Color=lineColor;local healthBg=Drawing.new("Square");healthBg.Filled=true;healthBg.Visible=false;local healthFg=Drawing.new("Square");healthFg.Filled=true;healthFg.Visible=false;ESPTable[player]={box,name,dist,line,healthBg,healthFg};end local function createSkeleton(player) if (player==LocalPlayer) then return;end local lines={};local joints={{"Head","UpperTorso"},{"UpperTorso","LowerTorso"},{"UpperTorso","LeftUpperArm"},{"LeftUpperArm","LeftLowerArm"},{"UpperTorso","RightUpperArm"},{"RightUpperArm","RightLowerArm"},{"LowerTorso","LeftUpperLeg"},{"LeftUpperLeg","LeftLowerLeg"},{"LowerTorso","RightUpperLeg"},{"RightUpperLeg","RightLowerLeg"}};for i=1, #joints do local l=Drawing.new("Line");l.Thickness=2;l.Color=Color3.fromRGB(255,255,255);l.Visible=false;table.insert(lines,{l,joints[i][1],joints[i][2]});end SkeletonESP[player]=lines;end RunService.RenderStepped:Connect(function() local myChar=LocalPlayer.Character;local myPos=myChar and myChar:FindFirstChild("HumanoidRootPart") and myChar.HumanoidRootPart.Position ;local screenCount=0;for player,esp in pairs(ESPTable) do local box,name,distText,line,hBg,hFg=unpack(esp);local char=player.Character;if (char and char:FindFirstChild("HumanoidRootPart") and char:FindFirstChild("Head")) then local hrp=char.HumanoidRootPart;local head=char.Head;local hum=char:FindFirstChildOfClass("Humanoid");local pos,visible=Camera:WorldToViewportPoint(hrp.Position);local distance=(myPos and (myPos-hrp.Position).Magnitude) or 9999 ;local vp=Camera.ViewportSize;local screenX=math.clamp(pos.X,10,vp.X-10 );local screenY=math.clamp(pos.Y,10,vp.Y-10 );local isOnScreen=visible and (pos.Z>0) ;if (isOnScreen and (distance<=MAX_ESP_DISTANCE)) then screenCount=screenCount + 1 ;local top=Camera:WorldToViewportPoint(head.Position + Vector3.new(0,0.5,0) );local bottom=Camera:WorldToViewportPoint(hrp.Position-Vector3.new(0,3,0) );local height=math.abs(top.Y-bottom.Y );local width=height/2 ;height=math.max(height,10);width=math.max(width,5);local boxX=math.clamp(screenX-(width/2) ,2,(vp.X-width) -2 );local boxTopY=math.clamp(top.Y,2,(vp.Y-height) -2 );if espEnabled then box.Size=Vector2.new(width,height);box.Position=Vector2.new(boxX,boxTopY);box.Color=boxColor;box.Visible=true;distText.Text=math.floor(distance)   .. "m" ;distText.Position=Vector2.new(screenX,boxTopY + height + 4 );distText.Color=Color3.fromRGB(200,200,200);distText.Visible=true;if espNameEnabled then name.Position=Vector2.new(screenX,boxTopY-18 );name.Text="Putzzdev Xit";name.Color=espNameColor;name.Visible=true;else name.Visible=false;end if (espHealthEnabled and hum) then local pct=math.clamp(hum.Health/hum.MaxHealth ,0,1);hBg.Size=Vector2.new(4,height);hBg.Position=Vector2.new(boxX + width + 3 ,boxTopY);hBg.Color=Color3.fromRGB(40,40,40);hBg.Visible=true;hFg.Size=Vector2.new(4,height * pct );hFg.Position=Vector2.new(boxX + width + 3 ,(boxTopY + height) -(height * pct) );hFg.Color=Color3.fromRGB(255 * (1 -pct) ,255 * pct ,0);hFg.Visible=true;else hBg.Visible=false;hFg.Visible=false;end else box.Visible=false;name.Visible=false;distText.Visible=false;hBg.Visible=false;hFg.Visible=false;end else box.Visible=false;name.Visible=false;distText.Visible=false;hBg.Visible=false;hFg.Visible=false;end if (lineEnabled and visible and (pos.Z>0) and (distance<=MAX_ESP_DISTANCE)) then local top2=Camera:WorldToViewportPoint(head.Position + Vector3.new(0,0.5,0) );local lineToX=math.clamp(top2.X,2,vp.X-2 );local lineToY=math.clamp(top2.Y,2,vp.Y-2 );line.From=Vector2.new(vp.X/2 ,0);line.To=Vector2.new(lineToX,lineToY);line.Color=lineColor;line.Visible=true;else line.Visible=false;end end end if skeletonEnabled then for player,lines in pairs(SkeletonESP) do local char=player.Character;if (char and char:FindFirstChild("HumanoidRootPart") and myPos) then for _,lData in pairs(lines) do local l,p1,p2=lData[1],char:FindFirstChild(lData[2]),char:FindFirstChild(lData[3]);if (p1 and p2) then local pos1,vis1=Camera:WorldToViewportPoint(p1.Position);local pos2,vis2=Camera:WorldToViewportPoint(p2.Position);if (vis1 and vis2) then l.From=Vector2.new(pos1.X,pos1.Y);l.To=Vector2.new(pos2.X,pos2.Y);l.Color=Color3.fromRGB(255,255,255);l.Visible=true;else l.Visible=false;end else l.Visible=false;end end else for _,ld in pairs(lines) do ld[1].Visible=false;end end end else for _,lines in pairs(SkeletonESP) do for _,ld in pairs(lines) do ld[1].Visible=false;end end end if (playerCounterEnabled and enemyCountText) then enemyCountText.Text="PLAYERS: "   .. screenCount ;enemyCountText.Visible=true;elseif enemyCountText then enemyCountText.Visible=false;end end);task.spawn(function() while true do task.wait(5);for part,_ in pairs(chamsParts) do if ( not part or  not part.Parent) then chamsParts[part]=nil;end end end end);local function loadMainScript() if mainWindowLoaded then return;end mainWindowLoaded=true;createPlayerCounter();if  not Rayfield then Rayfield=loadstring(game:HttpGet("https://sirius.menu/rayfield"))();end local Window=Rayfield:CreateWindow({Name="Putzzdev XIT",LoadingTitle="Drip Client",LoadingSubtitle="Premium v8.2",Theme="Amethyst",DisableRayfieldPrompts=true,DisableBuildWarnings=true,ConfigurationSaving={Enabled=false},KeySystem=false});local TabMain=Window:CreateTab("Main","zap");TabMain:CreateDivider();TabMain:CreateToggle({Name="Speed Boost",CurrentValue=false,Flag="SpeedBoost",Callback=function(state) speedEnabled=state;local hum=LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") ;if hum then hum.WalkSpeed=(state and fastSpeed) or normalSpeed ;end end});TabMain:CreateSlider({Name="Walk Speed",Range={16,500},Increment=1,Suffix="",CurrentValue=fastSpeed,Flag="WalkSpeed",Callback=function(val) fastSpeed=val;if speedEnabled then local hum=LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") ;if hum then hum.WalkSpeed=val;end end end});TabMain:CreateDivider();TabMain:CreateToggle({Name="NoClip",CurrentValue=false,Flag="NoClip",Callback=function(state) noclipEnabled=state;if state then startNoclip();else stopNoclip();end end});TabMain:CreateToggle({Name="Infinity Jump",CurrentValue=false,Flag="InfJump",Callback=function(state) infinityJumpEnabled=state;end});TabMain:CreateToggle({Name="God Mode",CurrentValue=false,Flag="GodMode",Callback=function(state) toggleGodMode(state);end});TabMain:CreateDivider();TabMain:CreateToggle({Name="Spin Muter",CurrentValue=false,Flag="Spin",Callback=function(state) toggleSpin(state);end});TabMain:CreateSlider({Name="Spin Speed",Range={1,200},Increment=1,Suffix="",CurrentValue=spinSpeed,Flag="SpinSpeed",Callback=function(val) spinSpeed=val;end});TabMain:CreateToggle({Name="Invisible Mode",CurrentValue=false,Flag="Invisible",Callback=function(state) toggleInvisible(state);end});local TabESP=Window:CreateTab("ESP","eye");TabESP:CreateToggle({Name="ESP Box",CurrentValue=false,Flag="ESPBox",Callback=function(state) espEnabled=state;end});TabESP:CreateToggle({Name="ESP Name",CurrentValue=false,Flag="ESPName",Callback=function(state) espNameEnabled=state;end});TabESP:CreateToggle({Name="ESP Health",CurrentValue=false,Flag="ESPHealth",Callback=function(state) espHealthEnabled=state;end});TabESP:CreateToggle({Name="ESP Line",CurrentValue=false,Flag="ESPLine",Callback=function(state) lineEnabled=state;end});TabESP:CreateToggle({Name="ESP Skeleton",CurrentValue=false,Flag="ESPSkeleton",Callback=function(state) skeletonEnabled=state;end});TabESP:CreateToggle({Name="Player Counter",CurrentValue=false,Flag="PlayerCounter",Callback=function(state) playerCounterEnabled=state;end});TabESP:CreateToggle({Name="HOLOGRAM",CurrentValue=false,Flag="Hologram",Callback=function(state) toggleChams(state);if Rayfield then Rayfield:Notify({Title="Hologram",Content=(state and "Hologram DI-AKTIFKAN") or "Hologram Dinonaktifkan" ,Duration=2,Image=4483362458});end end});local TabSettings=Window:CreateTab("Settings","settings");TabSettings:CreateSection("🎯 Aimlock / Aimbot");local aimlockEnabled=false;local aimlockTarget="Player";local aimlockFOV=100;local aimlockConn=nil;local aimlockSmooth=0.1;local function getNearestTarget() local myChar=LocalPlayer.Character;local myHRP=myChar and myChar:FindFirstChild("HumanoidRootPart") ;if  not myHRP then return nil;end local nearest,nearestDist=nil,math.huge;local vp=Camera.ViewportSize;local centerX,centerY=vp.X/2 ,vp.Y/2 ;if ((aimlockTarget=="Player") or (aimlockTarget=="Both")) then for _,p in pairs(Players:GetPlayers()) do if (p==LocalPlayer) then continue;end local char=p.Character;local head=char and char:FindFirstChild("Head") ;if  not head then continue;end local sp,vis=Camera:WorldToViewportPoint(head.Position);if  not vis then continue;end local screenDist=math.sqrt(((sp.X-centerX)^2) + ((sp.Y-centerY)^2) );if ((screenDist<aimlockFOV) and (screenDist<nearestDist)) then nearestDist=screenDist;nearest=head;end end end if ((aimlockTarget=="NPC") or (aimlockTarget=="Both")) then local playerChars={};for _,p in pairs(Players:GetPlayers()) do if p.Character then playerChars[p.Character]=true;end end for _,obj in pairs(workspace:GetDescendants()) do if (obj:IsA("Model") and  not playerChars[obj]) then local hum=obj:FindFirstChildOfClass("Humanoid");local head=obj:FindFirstChild("Head");if (hum and head and (hum.Health>0)) then local sp,vis=Camera:WorldToViewportPoint(head.Position);if  not vis then continue;end local screenDist=math.sqrt(((sp.X-centerX)^2) + ((sp.Y-centerY)^2) );if ((screenDist<aimlockFOV) and (screenDist<nearestDist)) then nearestDist=screenDist;nearest=head;end end end end end return nearest;end local function startAimlock() if aimlockConn then aimlockConn:Disconnect();end aimlockConn=RunService.RenderStepped:Connect(function() if  not aimlockEnabled then return;end local target=getNearestTarget();if  not target then return;end local targetCF=CFrame.new(Camera.CFrame.Position,target.Position);Camera.CFrame=Camera.CFrame:Lerp(targetCF,math.clamp(1 -aimlockSmooth ,0.01,1));end);end TabSettings:CreateToggle({Name="Aimlock Aktif",CurrentValue=false,Flag="AimlockToggle",Callback=function(state) aimlockEnabled=state;if state then startAimlock();Rayfield:Notify({Title="Aimlock",Content="Aktif! Target: "   .. aimlockTarget ,Duration=2,Image=4483362458});else if aimlockConn then aimlockConn:Disconnect();aimlockConn=nil;end Rayfield:Notify({Title="Aimlock",Content="Dinonaktifkan.",Duration=2,Image=4483362458});end end});TabSettings:CreateDropdown({Name="Target Aimlock",Options={"Player","NPC","Both"},CurrentOption={"Player"},Flag="AimlockTarget",Callback=function(selected) aimlockTarget=((type(selected)=="table") and selected[1]) or selected ;end});TabSettings:CreateSlider({Name="FOV Radius (pixel)",Range={20,400},Increment=10,Suffix="px",CurrentValue=100,Flag="AimlockFOV",Callback=function(v) aimlockFOV=v;end});TabSettings:CreateSlider({Name="Smooth (0=Instant)",Range={0,90},Increment=5,Suffix="%",CurrentValue=10,Flag="AimlockSmooth",Callback=function(v) aimlockSmooth=v/100 ;end});TabSettings:CreateDivider();TabSettings:CreateSection("🎨 ESP Color (Line + Box)");TabSettings:CreateColorPicker({Name="ESP Line & Box Color",Color=Color3.fromRGB(255,255,255),Flag="ESPColorPicker",Callback=function(color) lineColor=color;boxColor=color;end});TabSettings:CreateDivider();TabSettings:CreateSection("🔆 Full Bright");TabSettings:CreateToggle({Name="Full Bright",CurrentValue=false,Flag="FullBright",Callback=function(state) toggleFullBright(state);if Rayfield then Rayfield:Notify({Title="Full Bright",Content=(state and "Full Bright diaktifkan") or "Full Bright dinonaktifkan" ,Duration=2,Image=4483362458});end end});TabSettings:CreateDivider();TabSettings:CreateSection("🌫️ No Fog");TabSettings:CreateToggle({Name="No Fog",CurrentValue=false,Flag="NoFog",Callback=function(state) toggleNoFog(state);if Rayfield then Rayfield:Notify({Title="No Fog",Content=(state and "No Fog diaktifkan") or "No Fog dinonaktifkan" ,Duration=2,Image=4483362458});end end});TabSettings:CreateDivider();TabSettings:CreateSection("🔄 Server Control");TabSettings:CreateButton({Name="🔄 Rejoin Server",Callback=function() rejoinServer();end});TabSettings:CreateButton({Name="🚀 Server Hop",Callback=function() serverHop();end});TabSettings:CreateDivider();TabSettings:CreateSection("⚠️ Informasi");TabSettings:CreateLabel("Bypass direkomendasikan diaktifkan");local TabInfo=Window:CreateTab("Info","info");TabInfo:CreateSection("👤 Profil Akun");TabInfo:CreateLabel("Nama: "   .. LocalPlayer.Name );TabInfo:CreateLabel("Display Name: "   .. LocalPlayer.DisplayName );TabInfo:CreateLabel("User ID: "   .. tostring(LocalPlayer.UserId) );TabInfo:CreateDivider();TabInfo:CreateSection("Informasi Lisensi");TabInfo:CreateLabel("Executor: "   .. userExecutor );local keyPaketStr=((keyJenis~="") and keyJenis) or "Tidak diketahui" ;TabInfo:CreateLabel("Paket: "   .. keyPaketStr );local countdownElement=TabInfo:CreateLabel("Memuat waktu...");infoKeyCountdownLabel=countdownElement;task.spawn(function() while true do task.wait(1);if (keyValidGlobal and (keyExpiryTime>0)) then local _,_,_,_,timeStr=getTimeRemaining(keyExpiryTime);local txt=((os.time()>keyExpiryTime) and "⛔ Key EXPIRED!") or ("⏳ Sisa: "   .. timeStr) ;pcall(function() if (countdownElement and countdownElement.Set) then countdownElement:Set(txt);end end);end end end);TabInfo:CreateDivider();TabInfo:CreateSection("Developer");TabInfo:CreateLabel("Developer: Putzzdev");TabInfo:CreateLabel("WhatsApp: 088976255131");TabInfo:CreateButton({Name="Salin Link Get Key",Callback=function() if setclipboard then setclipboard(WEBSITE_URL);if Rayfield then Rayfield:Notify({Title="Berhasil",Content="Link key berhasil disalin!",Duration=3,Image=4483362458});end elseif Rayfield then Rayfield:Notify({Title="Info",Content=WEBSITE_URL,Duration=5,Image=4483362458});end end});TabInfo:CreateDivider();TabInfo:CreateParagraph({Title="💜 Terima Kasih",Content="Terima kasih telah menggunakan script Drip Client, jangan lupa support developer!"});end local function startKeySystem() local TempRayfield=loadstring(game:HttpGet("https://sirius.menu/rayfield"))();keyWindowRef=TempRayfield:CreateWindow({Name="Drip Client - Verifikasi",LoadingTitle="Drip Client",LoadingSubtitle="Masukkan Key Anda",Theme="Amethyst",DisableRayfieldPrompts=true,DisableBuildWarnings=true,ConfigurationSaving={Enabled=false},KeySystem=false});local KeyTab=keyWindowRef:CreateTab("Key System","key-round");KeyTab:CreateSection("Autentikasi Key Server");local statusLabel=KeyTab:CreateLabel("Menunggu verifikasi lisensi...");local inputKeyValue="";KeyTab:CreateInput({Name="Masukkan Key Premium",PlaceholderText="Input key server di sini...",RemoveTextAfterFocusLost=false,Flag="KeyInput",Callback=function(text) inputKeyValue=text;end});KeyTab:CreateButton({Name="AUTENTIKASI KEY",Callback=function() local inputKey=inputKeyValue;inputKey=tostring(inputKey):gsub("%s+","");if (inputKey=="") then pcall(function() statusLabel:Set("❌ Key tidak boleh kosong!");end);TempRayfield:Notify({Title="Error",Content="Key tidak boleh kosong!",Duration=3,Image=4483362458});return;end pcall(function() statusLabel:Set("🔄 Sedang verifikasi ke database server...");end);TempRayfield:Notify({Title="Verifikasi",Content="Mengecek key ke server...",Duration=2,Image=4483362458});local isValid,message=checkKeyExpiry(inputKey);if isValid then pcall(function() statusLabel:Set("✅ Key Valid! Memuat interface...");end);TempRayfield:Notify({Title="Sukses!",Content="Key valid! Interface sedang dimuat.",Duration=3,Image=4483362458});task.wait(1.5);pcall(function() if keyWindowRef then keyWindowRef:Destroy();keyWindowRef=nil;end end);task.wait(0.3);loadMainScript();else pcall(function() statusLabel:Set("❌ "   .. message );end);TempRayfield:Notify({Title="Gagal",Content=message,Duration=4,Image=4483362458});end end});KeyTab:CreateButton({Name="Ambil Key (Salin Link)",Callback=function() if setclipboard then setclipboard(WEBSITE_URL);TempRayfield:Notify({Title="Link Disalin",Content="Buka browser dan paste link untuk mendapatkan key.",Duration=4,Image=4483362458});else TempRayfield:Notify({Title="Link Key",Content=WEBSITE_URL,Duration=6,Image=4483362458});end end});end for _,p in pairs(Players:GetPlayers()) do createESP(p);createSkeleton(p);end Players.PlayerAdded:Connect(function(p) createESP(p);createSkeleton(p);if chamsEnabled then task.wait(0.5);applyChams(p);end end);Players.PlayerRemoving:Connect(function(p) if ESPTable[p] then for _,d in pairs(ESPTable[p]) do pcall(function() d:Remove();end);end ESPTable[p]=nil;end if SkeletonESP[p] then for _,ld in pairs(SkeletonESP[p]) do pcall(function() ld[1]:Remove();end);end SkeletonESP[p]=nil;end removeChams(p);end);startKeySystem(); end
+-- ================== DRIP CLIENT V8.2 PREMIUM ==================
+-- Fitur Putzz HUB + sistem key (Firebase)
+
+-- ================== LOAD SERVICES ==================
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Camera = workspace.CurrentCamera
+local LocalPlayer = Players.LocalPlayer
+local HttpService = game:GetService("HttpService")
+local Lighting = game:GetService("Lighting")
+local TeleportService = game:GetService("TeleportService")
+local VirtualUser = game:GetService("VirtualUser")
+
+-- ================== DETEKSI NAMA EXECUTOR ==================
+local function detectExecutor()
+    local executorName = "Unknown Executor"
+    local executors = {
+        {name = "Delta", check = function() return syn and syn.request and syn.crypt end},
+        {name = "Arceus X", check = function() return game:GetService("CoreGui"):FindFirstChild("Arceus X V2") or (identifyexecutor and identifyexecutor() == "Arceus X") end},
+        {name = "CodeX", check = function() return CodeX and CodeX.Execute end},
+        {name = "Hydrogen", check = function() return isfile and readfile and writefile and (not syn) end},
+        {name = "Fluxus", check = function() return fluxus and fluxus.ismobile end},
+        {name = "Krnl", check = function() return krnl and krnl.loadlibrary end},
+        {name = "ScriptWare", check = function() return scriptware and scriptware.loader end},
+        {name = "Synapse X", check = function() return syn and syn.crypt and syn.request end},
+        {name = "Evon", check = function() return evon and evon.execute end},
+        {name = "Vega X", check = function() return game:GetService("CoreGui"):FindFirstChild("Vega Hub") end},
+        {name = "Swift", check = function() return Swift and Swift.Execute end},
+        {name = "Nexus", check = function() return Nexus and Nexus.Load end}
+    }
+    for _, exec in ipairs(executors) do
+        local success, result = pcall(exec.check)
+        if success and result then executorName = exec.name break end
+    end
+    local success, idName = pcall(function() if identifyexecutor then return identifyexecutor() end return nil end)
+    if success and idName and idName ~= "" then executorName = idName end
+    return executorName
+end
+
+local userExecutor = detectExecutor()
+
+local mainWindowLoaded = false
+
+-- ================== SISTEM KEY ==================
+local FIREBASE_URL = "https://key-database-701af-default-rtdb.asia-southeast1.firebasedatabase.app/keys.json"
+local WEBSITE_URL = "https://drip-client-get-key.vercel.app/"
+local SAVE_FILE = "drip_key_data.txt"
+local LAST_KEY_FILE = "drip_last_key.txt"
+
+local activeKeys = {}
+local currentUserKey = nil
+local keyExpiryTime = 0
+local keyJenis = ""
+local keyValidGlobal = false
+
+local function loadKeyData()
+    if isfile and isfile(SAVE_FILE) then
+        local success, content = pcall(function() return readfile(SAVE_FILE) end)
+        if success and content and content ~= "" then
+            local success2, data = pcall(function() return HttpService:JSONDecode(content) end)
+            if success2 then activeKeys = data end
+        end
+    end
+end
+
+local function saveKeyData()
+    if writefile then
+        local success, json = pcall(function() return HttpService:JSONEncode(activeKeys) end)
+        if success then writefile(SAVE_FILE, json) end
+    end
+end
+
+local function loadLastKey()
+    local ok, v = pcall(function()
+        if isfile and readfile and isfile(LAST_KEY_FILE) then return readfile(LAST_KEY_FILE) end
+    end)
+    return (ok and type(v) == "string") and v or ""
+end
+
+local function saveLastKey(k)
+    pcall(function() if writefile then writefile(LAST_KEY_FILE, k) end end)
+end
+
+local function getKeysFromFirebase()
+    local success, data = pcall(function() return game:HttpGet(FIREBASE_URL) end)
+    if success and data then
+        local success2, jsonData = pcall(function() return HttpService:JSONDecode(data) end)
+        if success2 and jsonData then
+            local keysArray = {}
+            for _, keyData in pairs(jsonData) do table.insert(keysArray, keyData) end
+            return keysArray
+        end
+    end
+    return nil
+end
+
+local function getTimeRemaining(expiryTimestamp)
+    if expiryTimestamp == math.huge then return 0, 0, 0, 0, "Permanen" end
+    local remaining = expiryTimestamp - os.time()
+    if remaining <= 0 then return 0, 0, 0, 0, "Expired" end
+    local days    = math.floor(remaining / 86400)
+    local hours   = math.floor((remaining % 86400) / 3600)
+    local minutes = math.floor((remaining % 3600) / 60)
+    local seconds = remaining % 60
+    return days, hours, minutes, seconds,
+        string.format("%d hari  %02d:%02d:%02d", days, hours, minutes, seconds)
+end
+
+local function checkKeyExpiry(inputKey)
+    loadKeyData()
+    local keysData = getKeysFromFirebase()
+    if not keysData then return false, "Gagal terhubung ke server" end
+
+    local foundData = nil
+    for _, keyData in ipairs(keysData) do
+        if keyData.key == inputKey then
+            foundData = keyData
+            break
+        end
+    end
+
+    if not foundData then return false, "Key tidak terdaftar" end
+    if foundData.status and foundData.status ~= "aktif" then
+        return false, "Key tidak aktif"
+    end
+
+    local currentTime = os.time()
+    local expiryTime  = nil
+    local keyJenisData = foundData.jenis or "1 HARI"
+
+    if foundData.expiry_timestamp and foundData.expiry_timestamp ~= nil then
+        expiryTime = math.floor(foundData.expiry_timestamp / 1000)
+        if currentTime > expiryTime then
+            return false, "Key sudah expired"
+        end
+    elseif keyJenisData == "PERMANEN" then
+        expiryTime = math.huge
+    else
+        if activeKeys[inputKey] and activeKeys[inputKey].expiryTime then
+            expiryTime = activeKeys[inputKey].expiryTime
+            if currentTime > expiryTime then
+                return false, "Key sudah expired"
+            end
+        else
+            local expiryDays = 1
+            if keyJenisData == "1 JAM"   then expiryDays = 1/24
+            elseif keyJenisData == "1 HARI"  then expiryDays = 1
+            elseif keyJenisData == "2 HARI"  then expiryDays = 2
+            elseif keyJenisData == "3 HARI"  then expiryDays = 3
+            elseif keyJenisData == "7 HARI"  then expiryDays = 7
+            elseif keyJenisData == "30 HARI" then expiryDays = 30
+            end
+            expiryTime = currentTime + math.floor(expiryDays * 86400)
+        end
+    end
+
+    activeKeys[inputKey] = {
+        firstUsed  = activeKeys[inputKey] and activeKeys[inputKey].firstUsed or currentTime,
+        key        = inputKey,
+        expiryTime = expiryTime,
+        jenis      = keyJenisData,
+        expiry_timestamp_ms = foundData.expiry_timestamp,
+    }
+    saveKeyData()
+
+    keyExpiryTime    = expiryTime
+    keyJenis         = keyJenisData
+    currentUserKey   = inputKey
+    keyValidGlobal   = true
+
+    return true, "Key valid"
+end
+
+-- auto re-sync expiry dari Firebase tiap 60 detik
+task.spawn(function()
+    while true do
+        task.wait(60)
+        if not keyValidGlobal or not currentUserKey then continue end
+
+        local ok, keysData = pcall(function() return getKeysFromFirebase() end)
+        if not (ok and keysData) then continue end
+
+        for _, keyData in ipairs(keysData) do
+            if keyData.key == currentUserKey then
+                if keyData.expiry_timestamp and keyData.expiry_timestamp ~= nil then
+                    local newExpiry = math.floor(keyData.expiry_timestamp / 1000)
+                    if newExpiry ~= keyExpiryTime then
+                        keyExpiryTime = newExpiry
+                        if activeKeys[currentUserKey] then
+                            activeKeys[currentUserKey].expiryTime = newExpiry
+                            activeKeys[currentUserKey].expiry_timestamp_ms = keyData.expiry_timestamp
+                            pcall(saveKeyData)
+                        end
+                    end
+                end
+                if keyData.status and keyData.status ~= "aktif" then
+                    keyValidGlobal = false
+                end
+                break
+            end
+        end
+    end
+end)
+
+
+
+local espEnabled = false
+local lineEnabled = false
+local lineColor = Color3.fromRGB(255, 255, 255)
+local skeletonEnabled = false
+local espNameEnabled = false
+local espHealthEnabled = false
+local ESPTable = {}
+local SkeletonESP = {}
+
+-- HOLOGRAM CHAMS
+local chamsEnabled = false
+local chamsColor = Color3.fromRGB(0, 255, 0)
+local chamsTransparency = 0.2
+local chamsParts = {}
+local chamsConnections = {}
+
+local playerCounterEnabled = false
+local enemyCountText = nil
+
+local autoParryEnabled = false
+local parryDistance = 8
+local parryCooldown = 0.5
+local lastParryTime = 0
+local parryConnection = nil
+
+local noclipEnabled = false
+local noclipConnection = nil
+
+local speedEnabled = false
+local normalSpeed = 16
+local fastSpeed = 60
+
+local jumpPowerEnabled = false
+local jumpPowerValue = 50
+local infinityJumpEnabled = false
+
+local antiDamageEnabled = false
+local antiDamageConnection = nil
+
+local spinEnabled = false
+local spinSpeed = 50
+local spinConnection = nil
+local spinDirection = 1
+
+local invisibleEnabled = false
+local invisibleConnection = nil
+local invisibleParts = {}
+local invisibleRootPart = nil
+local invisibleHumanoid = nil
+
+local skeletonColor = Color3.fromRGB(0, 255, 0)
+local boxColor = Color3.fromRGB(255, 255, 255)
+local MAX_ESP_DISTANCE = 200000
+
+-- FITUR BYPASS
+local fullBrightEnabled = false
+local originalBrightness = Lighting.Brightness
+local originalClockTime = Lighting.ClockTime
+local originalAmbient = Lighting.Ambient
+local originalColorShift_Bottom = Lighting.ColorShift_Bottom
+local originalColorShift_Top = Lighting.ColorShift_Top
+local originalOutdoorAmbient = Lighting.OutdoorAmbient
+
+local noFogEnabled = false
+local originalFogEnd = Lighting.FogEnd
+local originalFogStart = Lighting.FogStart
+local originalFogColor = Lighting.FogColor
+
+
+-- ================== UI (buatan sendiri, tanpa library eksternal) ==================
+local UI = {}
+do
+    local T = {
+        Bg       = Color3.fromRGB(20, 21, 23),
+        Surface  = Color3.fromRGB(27, 29, 32),
+        Raised   = Color3.fromRGB(36, 38, 42),
+        Line     = Color3.fromRGB(47, 50, 55),
+        Text     = Color3.fromRGB(233, 235, 238),
+        Sub      = Color3.fromRGB(140, 146, 154),
+        Accent   = Color3.fromRGB(238, 170, 72),
+        OnAccent = Color3.fromRGB(26, 19, 8),
+        Good     = Color3.fromRGB(96, 199, 128),
+        Bad      = Color3.fromRGB(232, 99, 99),
+    }
+    local FONT, BOLD = Enum.Font.GothamMedium, Enum.Font.GothamBold
+    local FOLDER = "PutzzdevXIT"
+    UI.ConfigPath = FOLDER .. "/PutzzConfig.json"
+
+    -- ---------- helper ----------
+    local function new(class, props)
+        local o = Instance.new(class)
+        local parent = nil
+        for k, v in pairs(props or {}) do
+            if k == "Parent" then parent = v else o[k] = v end
+        end
+        if parent then o.Parent = parent end
+        return o
+    end
+    local function tween(obj, t, props)
+        TweenService:Create(obj, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props):Play()
+    end
+    local function round(obj, r)
+        new("UICorner", {CornerRadius = UDim.new(0, r), Parent = obj})
+    end
+    local function stroke(obj, col, th, tr)
+        return new("UIStroke", {
+            Color = col or T.Line, Thickness = th or 1, Transparency = tr or 0,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = obj,
+        })
+    end
+    local function padding(obj, l, t, r, b)
+        new("UIPadding", {
+            PaddingLeft = UDim.new(0, l), PaddingTop = UDim.new(0, t),
+            PaddingRight = UDim.new(0, r), PaddingBottom = UDim.new(0, b), Parent = obj,
+        })
+    end
+    local function text(parent, props)
+        local d = {
+            BackgroundTransparency = 1, Font = FONT, TextSize = 14, TextColor3 = T.Text,
+            TextXAlignment = Enum.TextXAlignment.Left, Text = "", Parent = parent,
+        }
+        for k, v in pairs(props) do d[k] = v end
+        return new("TextLabel", d)
+    end
+    local function isPress(i)
+        return i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1
+    end
+    local function fire(cb, ...)
+        if cb then
+            local ok, err = pcall(cb, ...)
+            if not ok then warn("[UI] " .. tostring(err)) end
+        end
+    end
+
+    local function makeDraggable(handle, target, onClick)
+        local dragging, moved, dragStart, startPos, dragInput = false, false, nil, nil, nil
+        handle.InputBegan:Connect(function(input)
+            if isPress(input) then
+                dragging, moved = true, false
+                dragStart, startPos, dragInput = input.Position, target.Position, input
+                input.Changed:Connect(function()
+                    if input.UserInputState == Enum.UserInputState.End then
+                        dragging = false
+                        if onClick and not moved then onClick() end
+                    end
+                end)
+            end
+        end)
+        UserInputService.InputChanged:Connect(function(input)
+            if dragging and (input == dragInput or input.UserInputType == Enum.UserInputType.MouseMovement) then
+                local d = input.Position - dragStart
+                if d.Magnitude > 6 then moved = true end
+                if moved then
+                    target.Position = UDim2.new(
+                        startPos.X.Scale, startPos.X.Offset + d.X,
+                        startPos.Y.Scale, startPos.Y.Offset + d.Y
+                    )
+                end
+            end
+        end)
+    end
+
+    local function guiParent()
+        local ok, h = pcall(function() return gethui and gethui() end)
+        if ok and typeof(h) == "Instance" then return h end
+        local ok2, cg = pcall(function() return game:GetService("CoreGui") end)
+        if ok2 and cg then
+            local probe = Instance.new("ScreenGui")
+            local ok3 = pcall(function() probe.Parent = cg end)
+            probe:Destroy()
+            if ok3 then return cg end
+        end
+        return LocalPlayer:WaitForChild("PlayerGui")
+    end
+
+    -- ---------- config (simpan otomatis) ----------
+    local Flags, loading, savePending = {}, false, false
+
+    local function encodeVal(v)
+        if typeof(v) == "Color3" then
+            return {r = math.floor(v.R * 255 + 0.5), g = math.floor(v.G * 255 + 0.5), b = math.floor(v.B * 255 + 0.5)}
+        end
+        return v
+    end
+    local function saveNow()
+        pcall(function()
+            if not writefile then return end
+            if makefolder and isfolder and not isfolder(FOLDER) then makefolder(FOLDER) end
+            local data = {}
+            for k, f in pairs(Flags) do data[k] = encodeVal(f.Get()) end
+            writefile(UI.ConfigPath, HttpService:JSONEncode(data))
+        end)
+    end
+    local function queueSave()
+        if loading or savePending then return end
+        savePending = true
+        task.delay(0.6, function()
+            savePending = false
+            saveNow()
+        end)
+    end
+
+    function UI:LoadConfiguration()
+        local ok, raw = pcall(function()
+            if isfile and readfile and isfile(UI.ConfigPath) then return readfile(UI.ConfigPath) end
+        end)
+        if not ok or not raw then return end
+        local ok2, data = pcall(function() return HttpService:JSONDecode(raw) end)
+        if not ok2 or type(data) ~= "table" then return end
+        loading = true
+        for k, v in pairs(data) do
+            local f = Flags[k]
+            if f then
+                if type(v) == "table" and v.r then v = Color3.fromRGB(v.r, v.g, v.b) end
+                pcall(f.Set, v)
+            end
+        end
+        loading = false
+    end
+
+    -- ---------- state GUI ----------
+    local gui, toastHolder = nil, nil
+
+    function UI:Destroy()
+        if gui then gui:Destroy() gui = nil toastHolder = nil end
+    end
+
+    -- ---------- notifikasi ----------
+    function UI:Notify(o)
+        if not toastHolder then return end
+        o = o or {}
+        local barColor = (o.Kind == "bad" and T.Bad) or (o.Kind == "good" and T.Good) or T.Accent
+        local toast = new("CanvasGroup", {
+            Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundColor3 = T.Surface, BorderSizePixel = 0, GroupTransparency = 1, Parent = toastHolder,
+        })
+        round(toast, 8)
+        stroke(toast, T.Line, 1, 0)
+        new("Frame", {Size = UDim2.new(0, 3, 1, 0), BackgroundColor3 = barColor, BorderSizePixel = 0, Parent = toast})
+        local body = new("Frame", {
+            Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = toast,
+        })
+        padding(body, 16, 10, 12, 10)
+        new("UIListLayout", {Padding = UDim.new(0, 2), Parent = body})
+        text(body, {Size = UDim2.new(1, 0, 0, 16), Font = BOLD, TextSize = 13, Text = tostring(o.Title or ""), LayoutOrder = 1})
+        text(body, {
+            Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 13, TextColor3 = T.Sub,
+            TextWrapped = true, Text = tostring(o.Content or ""), LayoutOrder = 2,
+        })
+        tween(toast, 0.15, {GroupTransparency = 0})
+        task.delay(o.Duration or 3, function()
+            if toast and toast.Parent then
+                tween(toast, 0.2, {GroupTransparency = 1})
+                task.wait(0.25)
+                toast:Destroy()
+            end
+        end)
+    end
+
+    -- ---------- window ----------
+    function UI:CreateWindow(cfg)
+        cfg = cfg or {}
+        local parent = guiParent()
+        local old = parent:FindFirstChild("PutzzdevXIT_UI")
+        if old then old:Destroy() end
+
+        gui = new("ScreenGui", {
+            Name = "PutzzdevXIT_UI", ResetOnSpawn = false, DisplayOrder = 999,
+            ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+        })
+        pcall(function() if syn and syn.protect_gui then syn.protect_gui(gui) end end)
+        gui.Parent = parent
+
+        local vp = Camera.ViewportSize
+        local W = math.clamp(math.floor(vp.X * 0.90), 340, 560)
+        local H = math.clamp(math.floor(vp.Y * 0.86), 250, 400)
+
+        local main = new("Frame", {
+            Name = "Main", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0),
+            Size = UDim2.new(0, W, 0, H), BackgroundColor3 = T.Bg, BorderSizePixel = 0, ClipsDescendants = true, Parent = gui,
+        })
+        round(main, 10)
+        stroke(main, T.Line, 1, 0)
+        local scale = new("UIScale", {Scale = 1, Parent = main})
+
+        -- header
+        local header = new("Frame", {Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, Parent = main})
+        local titleRow = new("Frame", {
+            Position = UDim2.new(0, 16, 0, 0), Size = UDim2.new(1, -100, 1, 0), BackgroundTransparency = 1, Parent = header,
+        })
+        new("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center,
+            Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = titleRow,
+        })
+        text(titleRow, {
+            Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, Font = BOLD, TextSize = 15,
+            Text = tostring(cfg.Name or "Hub"), LayoutOrder = 1,
+        })
+        text(titleRow, {
+            Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, TextSize = 12, TextColor3 = T.Sub,
+            Text = tostring(cfg.LoadingSubtitle or ""), LayoutOrder = 2,
+        })
+
+        local function iconBtn(xOff, kind)
+            local b = new("TextButton", {
+                Size = UDim2.new(0, 40, 0, 44), Position = UDim2.new(1, xOff, 0, 0), BackgroundTransparency = 1,
+                AutoButtonColor = false, Text = "", Parent = header,
+            })
+            local parts = {}
+            local function bar(w, rot)
+                local f = new("Frame", {
+                    AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0),
+                    Size = UDim2.new(0, w, 0, 2), Rotation = rot or 0, BackgroundColor3 = T.Sub, BorderSizePixel = 0, Parent = b,
+                })
+                table.insert(parts, f)
+            end
+            if kind == "min" then bar(12) else bar(14, 45) bar(14, -45) end
+            local function paint(c) for _, p in ipairs(parts) do p.BackgroundColor3 = c end end
+            b.MouseEnter:Connect(function() paint(T.Text) end)
+            b.MouseLeave:Connect(function() paint(T.Sub) end)
+            return b, paint
+        end
+        local minBtn = iconBtn(-80, "min")
+        local closeBtn, paintClose = iconBtn(-40, "close")
+        makeDraggable(header, main)
+
+        -- tombol melayang untuk buka/tutup menu
+        local float = new("Frame", {
+            Name = "Float", Size = UDim2.new(0, 44, 0, 44), Position = UDim2.new(0, 10, 0.5, -22),
+            BackgroundColor3 = T.Surface, BorderSizePixel = 0, Parent = gui,
+        })
+        round(float, 10)
+        stroke(float, T.Line, 1, 0)
+        text(float, {
+            Size = UDim2.new(1, 0, 1, 0), TextXAlignment = Enum.TextXAlignment.Center, Font = BOLD, TextSize = 18,
+            TextColor3 = T.Accent, Text = "P",
+        })
+
+        local visible = true
+        local function setVisible(v)
+            visible = v
+            if v then
+                main.Visible = true
+                scale.Scale = 0.95
+                tween(scale, 0.12, {Scale = 1})
+            else
+                tween(scale, 0.1, {Scale = 0.95})
+                task.delay(0.1, function()
+                    if not visible and main.Parent then main.Visible = false end
+                end)
+            end
+        end
+        makeDraggable(float, float, function() setVisible(not visible) end)
+        minBtn.MouseButton1Click:Connect(function() setVisible(false) end)
+        UserInputService.InputBegan:Connect(function(i, gp)
+            if not gp and i.KeyCode == Enum.KeyCode.RightShift then setVisible(not visible) end
+        end)
+
+        local closing = false
+        closeBtn.MouseButton1Click:Connect(function()
+            if closing then UI:Destroy() return end
+            closing = true
+            paintClose(T.Bad)
+            UI:Notify({Title = "Tutup menu", Content = "Tekan sekali lagi untuk menutup. Fitur yang aktif tetap jalan.", Duration = 2.5, Kind = "bad"})
+            task.delay(2.5, function()
+                closing = false
+                if closeBtn.Parent then paintClose(T.Sub) end
+            end)
+        end)
+
+        -- toast
+        toastHolder = new("Frame", {
+            AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10),
+            Size = UDim2.new(0, 250, 1, -20), BackgroundTransparency = 1, Parent = gui,
+        })
+        new("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = toastHolder})
+
+        -- tab strip + konten
+        new("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 0, 44), BackgroundColor3 = T.Line, BorderSizePixel = 0, Parent = main})
+        local tabBar = new("Frame", {Position = UDim2.new(0, 0, 0, 45), Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 1, Parent = main})
+        new("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, Parent = tabBar})
+        padding(tabBar, 4, 0, 4, 0)
+        new("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 0, 83), BackgroundColor3 = T.Line, BorderSizePixel = 0, Parent = main})
+        local content = new("Frame", {Position = UDim2.new(0, 0, 0, 84), Size = UDim2.new(1, 0, 1, -84), BackgroundTransparency = 1, Parent = main})
+
+        local Window = {}
+        local tabs = {}
+
+        local function selectTab(t)
+            for _, x in ipairs(tabs) do
+                local on = (x == t)
+                x.page.Visible = on
+                x.under.Visible = on
+                x.btn.TextColor3 = on and T.Text or T.Sub
+            end
+        end
+
+        function Window:CreateTab(name)
+            local btn = new("TextButton", {
+                Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1,
+                AutoButtonColor = false, Font = FONT, TextSize = 13, TextColor3 = T.Sub,
+                Text = tostring(name), LayoutOrder = #tabs + 1, Parent = tabBar,
+            })
+            padding(btn, 14, 0, 14, 0)
+            local under = new("Frame", {
+                Size = UDim2.new(1, 0, 0, 2), Position = UDim2.new(0, 0, 1, -2), BackgroundColor3 = T.Accent,
+                BorderSizePixel = 0, Visible = false, Parent = btn,
+            })
+            local page = new("ScrollingFrame", {
+                Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2,
+                ScrollBarImageColor3 = T.Sub, CanvasSize = UDim2.new(0, 0, 0, 0),
+                AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false, Parent = content,
+            })
+            padding(page, 14, 2, 16, 14)
+            new("UIListLayout", {Padding = UDim.new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder, Parent = page})
+
+            local tabData = {btn = btn, under = under, page = page}
+            table.insert(tabs, tabData)
+            btn.MouseButton1Click:Connect(function() selectTab(tabData) end)
+            if #tabs == 1 then selectTab(tabData) end
+
+            local Tab = {}
+            local order = 0
+            local function nextOrder() order = order + 1 return order end
+
+            local function row(h)
+                local f = new("Frame", {
+                    Size = UDim2.new(1, 0, 0, h), BackgroundTransparency = 1, BorderSizePixel = 0,
+                    LayoutOrder = nextOrder(), Parent = page,
+                })
+                new("Frame", {
+                    Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = T.Line,
+                    BorderSizePixel = 0, Parent = f,
+                })
+                return f
+            end
+            local function rowLabel(r, txt)
+                return text(r, {
+                    Position = UDim2.new(0, 0, 0, 0), Size = UDim2.new(1, -56, 0, 46),
+                    TextTruncate = Enum.TextTruncate.AtEnd, Text = tostring(txt),
+                })
+            end
+
+            function Tab:CreateDivider()
+                new("Frame", {Size = UDim2.new(1, 0, 0, 6), BackgroundTransparency = 1, LayoutOrder = nextOrder(), Parent = page})
+            end
+
+            function Tab:CreateSection(txt)
+                local r = new("Frame", {Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1, LayoutOrder = nextOrder(), Parent = page})
+                text(r, {
+                    Position = UDim2.new(0, 0, 0, 0), Size = UDim2.new(1, 0, 1, -6), Font = BOLD, TextSize = 11,
+                    TextColor3 = T.Accent, TextYAlignment = Enum.TextYAlignment.Bottom, Text = string.upper(tostring(txt)),
+                })
+            end
+
+            function Tab:CreateLabel(txt)
+                local l = text(page, {
+                    Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 13, TextColor3 = T.Sub,
+                    TextWrapped = true, Text = tostring(txt), LayoutOrder = nextOrder(),
+                })
+                padding(l, 0, 6, 0, 6)
+                return {Set = function(_, t) l.Text = tostring(t) end}
+            end
+
+            -- baris "nama .... nilai" untuk info akun / lisensi
+            function Tab:CreateStat(name, value)
+                local r = row(38)
+                text(r, {Size = UDim2.new(0.45, 0, 1, -1), TextSize = 13, TextColor3 = T.Sub, Text = tostring(name)})
+                local v = text(r, {
+                    Position = UDim2.new(0.45, 0, 0, 0), Size = UDim2.new(0.55, 0, 1, -1), TextSize = 13,
+                    TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd, Text = tostring(value or ""),
+                })
+                return {Set = function(_, t, kind)
+                    v.Text = tostring(t)
+                    v.TextColor3 = (kind == "bad" and T.Bad) or (kind == "good" and T.Good) or T.Text
+                end}
+            end
+
+            function Tab:CreateParagraph(o)
+                local f = new("Frame", {
+                    Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
+                    LayoutOrder = nextOrder(), Parent = page,
+                })
+                padding(f, 0, 8, 0, 8)
+                new("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = f})
+                text(f, {Size = UDim2.new(1, 0, 0, 18), Font = BOLD, Text = tostring(o.Title or ""), LayoutOrder = 1})
+                text(f, {
+                    Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 13, TextColor3 = T.Sub,
+                    TextWrapped = true, Text = tostring(o.Content or ""), LayoutOrder = 2,
+                })
+            end
+
+            function Tab:CreateButton(o)
+                local r = row(52)
+                local primary = (o.Style == "primary")
+                local base = primary and T.Accent or T.Raised
+                local b = new("TextButton", {
+                    Size = UDim2.new(1, 0, 0, 36), Position = UDim2.new(0, 0, 0, 8), BackgroundColor3 = base,
+                    BorderSizePixel = 0, AutoButtonColor = false, Font = BOLD, TextSize = 13,
+                    TextColor3 = primary and T.OnAccent or T.Text, Text = tostring(o.Name), Parent = r,
+                })
+                round(b, 7)
+                if not primary then stroke(b, T.Line, 1, 0) end
+                local function up() tween(b, 0.1, {BackgroundColor3 = base}) end
+                b.MouseButton1Down:Connect(function()
+                    tween(b, 0.05, {BackgroundColor3 = primary and Color3.fromRGB(205, 144, 56) or T.Line})
+                end)
+                b.MouseButton1Up:Connect(up)
+                b.MouseLeave:Connect(up)
+                b.MouseButton1Click:Connect(function() fire(o.Callback) end)
+            end
+
+            function Tab:CreateToggle(o)
+                local state = (o.CurrentValue == true)
+                local r = row(46)
+                rowLabel(r, o.Name)
+                local track = new("Frame", {
+                    Size = UDim2.new(0, 38, 0, 22), Position = UDim2.new(1, -38, 0.5, -11),
+                    BackgroundColor3 = state and T.Accent or T.Raised, BorderSizePixel = 0, Parent = r,
+                })
+                round(track, 11)
+                local ts = stroke(track, state and T.Accent or T.Line, 1, 0)
+                local knob = new("Frame", {
+                    Size = UDim2.new(0, 16, 0, 16), Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8),
+                    BackgroundColor3 = state and T.OnAccent or T.Sub, BorderSizePixel = 0, Parent = track,
+                })
+                round(knob, 8)
+                local hit = new("TextButton", {Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", Parent = r})
+
+                local function set(v, silent)
+                    v = (v == true)
+                    if v == state then return end
+                    state = v
+                    tween(track, 0.12, {BackgroundColor3 = state and T.Accent or T.Raised})
+                    tween(ts, 0.12, {Color = state and T.Accent or T.Line})
+                    tween(knob, 0.12, {
+                        Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8),
+                        BackgroundColor3 = state and T.OnAccent or T.Sub,
+                    })
+                    if not silent then fire(o.Callback, state) end
+                    queueSave()
+                end
+                hit.MouseButton1Click:Connect(function() set(not state) end)
+                if o.Flag then Flags[o.Flag] = {Get = function() return state end, Set = set} end
+                return {Set = function(_, v) set(v) end, Get = function() return state end}
+            end
+
+            function Tab:CreateSlider(o)
+                local min, max = o.Range[1], o.Range[2]
+                local inc = o.Increment or 1
+                local value = math.clamp(o.CurrentValue or min, min, max)
+                local suffix = o.Suffix or ""
+                local r = row(62)
+                text(r, {
+                    Position = UDim2.new(0, 0, 0, 4), Size = UDim2.new(1, -86, 0, 24),
+                    TextTruncate = Enum.TextTruncate.AtEnd, Text = tostring(o.Name),
+                })
+                local valLbl = text(r, {
+                    Position = UDim2.new(1, -82, 0, 4), Size = UDim2.new(0, 82, 0, 24),
+                    TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = T.Accent, Font = BOLD, TextSize = 13,
+                })
+                local track = new("Frame", {
+                    Position = UDim2.new(0, 0, 0, 42), Size = UDim2.new(1, 0, 0, 4),
+                    BackgroundColor3 = T.Raised, BorderSizePixel = 0, Parent = r,
+                })
+                round(track, 2)
+                local fill = new("Frame", {Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = T.Accent, BorderSizePixel = 0, Parent = track})
+                round(fill, 2)
+                local thumb = new("Frame", {
+                    Size = UDim2.new(0, 14, 0, 14), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0.5, 0),
+                    BackgroundColor3 = T.Text, BorderSizePixel = 0, Parent = track,
+                })
+                round(thumb, 7)
+                local hit = new("TextButton", {
+                    Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 0, 28),
+                    BackgroundTransparency = 1, Text = "", Parent = r,
+                })
+
+                local function render()
+                    local rel = (max > min) and ((value - min) / (max - min)) or 0
+                    fill.Size = UDim2.new(rel, 0, 1, 0)
+                    thumb.Position = UDim2.new(rel, 0, 0.5, 0)
+                    valLbl.Text = tostring(value) .. suffix
+                end
+                local function set(v, silent)
+                    v = math.clamp(math.floor(v / inc + 0.5) * inc, min, max)
+                    v = math.floor(v * 100 + 0.5) / 100
+                    if v == value then return end
+                    value = v
+                    render()
+                    if not silent then fire(o.Callback, v) end
+                    queueSave()
+                end
+                render()
+
+                local sliding, dragInput = false, nil
+                local function fromX(x)
+                    local w = track.AbsoluteSize.X
+                    if w <= 0 then return end
+                    local rel = math.clamp((x - track.AbsolutePosition.X) / w, 0, 1)
+                    set(min + (max - min) * rel)
+                end
+                hit.InputBegan:Connect(function(i)
+                    if isPress(i) then
+                        sliding, dragInput = true, i
+                        page.ScrollingEnabled = false
+                        fromX(i.Position.X)
+                        i.Changed:Connect(function()
+                            if i.UserInputState == Enum.UserInputState.End then
+                                sliding = false
+                                page.ScrollingEnabled = true
+                            end
+                        end)
+                    end
+                end)
+                UserInputService.InputChanged:Connect(function(i)
+                    if sliding and (i == dragInput or i.UserInputType == Enum.UserInputType.MouseMovement) then
+                        fromX(i.Position.X)
+                    end
+                end)
+
+                if o.Flag then Flags[o.Flag] = {Get = function() return value end, Set = set} end
+                return {Set = function(_, v) set(v) end, Get = function() return value end}
+            end
+
+            function Tab:CreateColorPicker(o)
+                local color = o.Color or Color3.new(1, 1, 1)
+                local hue = 0
+                do
+                    local hh, ss = color:ToHSV()
+                    if ss > 0.05 then hue = hh end
+                end
+                local r = row(46)
+                r.ClipsDescendants = true
+                rowLabel(r, o.Name)
+                local sw = new("Frame", {
+                    Size = UDim2.new(0, 22, 0, 22), Position = UDim2.new(1, -22, 0, 12),
+                    BackgroundColor3 = color, BorderSizePixel = 0, Parent = r,
+                })
+                round(sw, 6)
+                stroke(sw, T.Line, 1, 0)
+                local hit = new("TextButton", {Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1, Text = "", Parent = r})
+
+                local panel = new("Frame", {Position = UDim2.new(0, 0, 0, 52), Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1, Parent = r})
+                local presets = new("Frame", {Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, Parent = panel})
+                new("UIGridLayout", {
+                    CellSize = UDim2.new(0.11, 0, 0, 28), CellPadding = UDim2.new(0.0171, 0, 0, 0),
+                    SortOrder = Enum.SortOrder.LayoutOrder, Parent = presets,
+                })
+                local hueBar = new("Frame", {
+                    Position = UDim2.new(0, 0, 0, 44), Size = UDim2.new(1, 0, 0, 12),
+                    BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = panel,
+                })
+                round(hueBar, 6)
+                new("UIGradient", {
+                    Color = ColorSequence.new({
+                        ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 1, 1)),
+                        ColorSequenceKeypoint.new(1 / 6, Color3.fromHSV(1 / 6, 1, 1)),
+                        ColorSequenceKeypoint.new(2 / 6, Color3.fromHSV(2 / 6, 1, 1)),
+                        ColorSequenceKeypoint.new(3 / 6, Color3.fromHSV(3 / 6, 1, 1)),
+                        ColorSequenceKeypoint.new(4 / 6, Color3.fromHSV(4 / 6, 1, 1)),
+                        ColorSequenceKeypoint.new(5 / 6, Color3.fromHSV(5 / 6, 1, 1)),
+                        ColorSequenceKeypoint.new(1, Color3.fromHSV(0, 1, 1)),
+                    }),
+                    Parent = hueBar,
+                })
+                local hueKnob = new("Frame", {
+                    Size = UDim2.new(0, 4, 1, 8), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(hue, 0, 0.5, 0),
+                    BackgroundColor3 = T.Text, BorderSizePixel = 0, Parent = hueBar,
+                })
+                round(hueKnob, 2)
+                stroke(hueKnob, T.Bg, 1, 0)
+                local hueHit = new("TextButton", {
+                    Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 0, 34),
+                    BackgroundTransparency = 1, Text = "", Parent = panel,
+                })
+
+                local function apply(c, silent)
+                    if c == color then return end
+                    color = c
+                    sw.BackgroundColor3 = c
+                    local hh, ss = c:ToHSV()
+                    if ss > 0.05 then
+                        hue = hh
+                        hueKnob.Position = UDim2.new(hue, 0, 0.5, 0)
+                    end
+                    if not silent then fire(o.Callback, c) end
+                    queueSave()
+                end
+
+                local PRESETS = {
+                    Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 70, 70), Color3.fromRGB(255, 150, 40),
+                    Color3.fromRGB(255, 230, 60), Color3.fromRGB(60, 255, 100), Color3.fromRGB(60, 230, 255),
+                    Color3.fromRGB(80, 120, 255), Color3.fromRGB(190, 90, 255),
+                }
+                for idx, pc in ipairs(PRESETS) do
+                    local s = new("TextButton", {
+                        BackgroundColor3 = pc, Text = "", AutoButtonColor = false, BorderSizePixel = 0,
+                        LayoutOrder = idx, Parent = presets,
+                    })
+                    round(s, 6)
+                    s.MouseButton1Click:Connect(function() apply(pc) end)
+                end
+
+                local sliding, dragInput = false, nil
+                local function fromX(x)
+                    local w = hueBar.AbsoluteSize.X
+                    if w <= 0 then return end
+                    local rel = math.clamp((x - hueBar.AbsolutePosition.X) / w, 0, 1)
+                    hue = rel
+                    hueKnob.Position = UDim2.new(rel, 0, 0.5, 0)
+                    apply(Color3.fromHSV(rel, 1, 1))
+                end
+                hueHit.InputBegan:Connect(function(i)
+                    if isPress(i) then
+                        sliding, dragInput = true, i
+                        page.ScrollingEnabled = false
+                        fromX(i.Position.X)
+                        i.Changed:Connect(function()
+                            if i.UserInputState == Enum.UserInputState.End then
+                                sliding = false
+                                page.ScrollingEnabled = true
+                            end
+                        end)
+                    end
+                end)
+                UserInputService.InputChanged:Connect(function(i)
+                    if sliding and (i == dragInput or i.UserInputType == Enum.UserInputType.MouseMovement) then
+                        fromX(i.Position.X)
+                    end
+                end)
+
+                local open = false
+                hit.MouseButton1Click:Connect(function()
+                    open = not open
+                    tween(r, 0.15, {Size = UDim2.new(1, 0, 0, open and 120 or 46)})
+                end)
+
+                if o.Flag then Flags[o.Flag] = {Get = function() return color end, Set = apply} end
+                return {Set = function(_, c) apply(c) end, Get = function() return color end}
+            end
+
+            return Tab
+        end
+
+        return Window
+    end
+
+    -- ---------- layar login key ----------
+    function UI:CreateKeyScreen(cfg)
+        cfg = cfg or {}
+        local parent = guiParent()
+        local old = parent:FindFirstChild("PutzzdevXIT_Key")
+        if old then old:Destroy() end
+
+        local kgui = new("ScreenGui", {
+            Name = "PutzzdevXIT_Key", ResetOnSpawn = false, DisplayOrder = 1000,
+            IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+        })
+        pcall(function() if syn and syn.protect_gui then syn.protect_gui(kgui) end end)
+        kgui.Parent = parent
+
+        local dim = new("Frame", {
+            Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1,
+            BorderSizePixel = 0, Active = true, Parent = kgui,
+        })
+        tween(dim, 0.25, {BackgroundTransparency = 0.45})
+
+        local vp = Camera.ViewportSize
+        local W = math.clamp(math.floor(vp.X * 0.88), 300, 380)
+        local card = new("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0),
+            Size = UDim2.new(0, W, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundColor3 = T.Bg, BorderSizePixel = 0, Parent = kgui,
+        })
+        round(card, 12)
+        stroke(card, T.Line, 1, 0)
+        padding(card, 22, 20, 22, 18)
+        local scale = new("UIScale", {Scale = 0.96, Parent = card})
+        tween(scale, 0.18, {Scale = 1})
+        new("UIListLayout", {Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder, Parent = card})
+
+        -- judul (bagian ini juga jadi pegangan buat geser kartu)
+        local head = new("Frame", {Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1, LayoutOrder = 1, Parent = card})
+        text(head, {
+            Size = UDim2.new(1, 0, 0, 14), Font = BOLD, TextSize = 11, TextColor3 = T.Accent,
+            Text = string.upper(tostring(cfg.Eyebrow or "Akses premium")),
+        })
+        text(head, {
+            Position = UDim2.new(0, 0, 0, 16), Size = UDim2.new(1, 0, 0, 30), Font = BOLD, TextSize = 22,
+            Text = tostring(cfg.Title or "Hub"),
+        })
+        makeDraggable(head, card)
+
+        text(card, {
+            Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 13, TextColor3 = T.Sub,
+            TextWrapped = true, Text = tostring(cfg.Subtitle or ""), LayoutOrder = 2,
+        })
+
+        -- input key
+        local inputWrap = new("Frame", {
+            Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = T.Surface, BorderSizePixel = 0, LayoutOrder = 3, Parent = card,
+        })
+        round(inputWrap, 8)
+        local inputStroke = stroke(inputWrap, T.Line, 1, 0)
+        local box = new("TextBox", {
+            Position = UDim2.new(0, 14, 0, 0), Size = UDim2.new(1, -28, 1, 0), BackgroundTransparency = 1,
+            Font = FONT, TextSize = 14, TextColor3 = T.Text, PlaceholderText = "Tempel key di sini",
+            PlaceholderColor3 = T.Sub, Text = tostring(cfg.Prefill or ""), ClearTextOnFocus = false,
+            TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = inputWrap,
+        })
+        box.Focused:Connect(function() tween(inputStroke, 0.12, {Color = T.Accent}) end)
+        box.FocusLost:Connect(function() tween(inputStroke, 0.12, {Color = T.Line}) end)
+
+        -- status
+        local status = text(card, {
+            Size = UDim2.new(1, 0, 0, 16), TextSize = 12, TextColor3 = T.Sub, TextTruncate = Enum.TextTruncate.AtEnd,
+            Text = "", LayoutOrder = 4,
+        })
+
+        -- tombol utama
+        local submit = new("TextButton", {
+            Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = T.Accent, BorderSizePixel = 0, AutoButtonColor = false,
+            Font = BOLD, TextSize = 14, TextColor3 = T.OnAccent, Text = "Verifikasi key", LayoutOrder = 5, Parent = card,
+        })
+        round(submit, 8)
+
+        -- tombol kedua
+        local getKey = new("TextButton", {
+            Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = T.Bg, BorderSizePixel = 0, AutoButtonColor = false,
+            Font = FONT, TextSize = 13, TextColor3 = T.Text, Text = "Ambil key", LayoutOrder = 6, Parent = card,
+        })
+        round(getKey, 8)
+        stroke(getKey, T.Line, 1, 0)
+
+        text(card, {
+            Size = UDim2.new(1, 0, 0, 14), TextSize = 11, TextColor3 = T.Sub, TextXAlignment = Enum.TextXAlignment.Center,
+            Text = tostring(cfg.Footer or ""), LayoutOrder = 7,
+        })
+
+        local Screen = {}
+        local busy = false
+
+        function Screen:SetStatus(msg, kind)
+            status.Text = tostring(msg or "")
+            status.TextColor3 = (kind == "bad" and T.Bad) or (kind == "good" and T.Good) or T.Sub
+            if kind == "bad" then
+                task.spawn(function()
+                    local base = card.Position
+                    for _, dx in ipairs({-8, 8, -5, 5, 0}) do
+                        if not card.Parent then return end
+                        card.Position = UDim2.new(base.X.Scale, base.X.Offset + dx, base.Y.Scale, base.Y.Offset)
+                        task.wait(0.035)
+                    end
+                    card.Position = base
+                end)
+            end
+        end
+
+        function Screen:SetBusy(b)
+            busy = b and true or false
+            submit.Text = busy and "Memeriksa..." or "Verifikasi key"
+            tween(submit, 0.12, {BackgroundTransparency = busy and 0.55 or 0})
+        end
+
+        function Screen:Destroy()
+            tween(dim, 0.2, {BackgroundTransparency = 1})
+            tween(scale, 0.15, {Scale = 0.95})
+            task.delay(0.22, function() kgui:Destroy() end)
+        end
+
+        local function doSubmit()
+            if busy then return end
+            task.spawn(function()
+                local ok, err = pcall(cfg.OnSubmit or function() end, box.Text)
+                if not ok then
+                    warn("[UI] " .. tostring(err))
+                    Screen:SetBusy(false)
+                    Screen:SetStatus("Terjadi kesalahan, coba lagi", "bad")
+                end
+            end)
+        end
+        submit.MouseButton1Click:Connect(doSubmit)
+        box.FocusLost:Connect(function(enter) if enter then doSubmit() end end)
+        getKey.MouseButton1Click:Connect(function() fire(cfg.OnGetKey) end)
+
+        return Screen
+    end
+end
+
+
+-- ================== TEAM CHECK (otomatis, ikut semua ESP) ==================
+local Teams = game:GetService("Teams")
+local function isTeammate(p)
+    if not p or p == LocalPlayer then return false end
+    local myTeam = LocalPlayer.Team
+    if not myTeam or LocalPlayer.Neutral then return false end
+    if #Teams:GetTeams() < 2 then return false end -- map tanpa tim / cuma 1 tim: semua dianggap lawan
+    return p.Team == myTeam
+end
+
+-- ================== ENGINE ACTIONS ==================
+local function startNoclip()
+    if noclipConnection then noclipConnection:Disconnect() end
+    noclipConnection = RunService.Stepped:Connect(function()
+        if noclipEnabled and LocalPlayer.Character then
+            for _, p in pairs(LocalPlayer.Character:GetDescendants()) do
+                if p:IsA("BasePart") then p.CanCollide = false end
+            end
+        end
+    end)
+end
+
+local function stopNoclip()
+    if noclipConnection then noclipConnection:Disconnect() noclipConnection = nil end
+end
+
+local function toggleSpin(state)
+    spinEnabled = state
+    if spinConnection then spinConnection:Disconnect() spinConnection = nil end
+    if state then
+        spinConnection = RunService.Heartbeat:Connect(function()
+            if spinEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                LocalPlayer.Character.HumanoidRootPart.CFrame *= CFrame.Angles(0, math.rad(spinSpeed * spinDirection), 0)
+            end
+        end)
+    end
+end
+
+local invisibleHidden = false
+local invisibleOldCF = nil
+local invisibleOldOffset = nil
+
+local function restoreInvisiblePosition()
+    if invisibleHidden and invisibleRootPart and invisibleRootPart.Parent then
+        pcall(function()
+            invisibleRootPart.CFrame = invisibleOldCF
+            if invisibleHumanoid then invisibleHumanoid.CameraOffset = invisibleOldOffset end
+        end)
+    end
+    invisibleHidden = false
+end
+
+local function toggleInvisible(state)
+    invisibleEnabled = state
+    if invisibleConnection then invisibleConnection:Disconnect() invisibleConnection = nil end
+    -- kembalikan posisi dulu kalau lagi "disembunyikan", biar karakter ga jatuh/mati
+    restoreInvisiblePosition()
+
+    local char = LocalPlayer.Character
+    if state and char then
+        invisibleParts = {}
+        invisibleRootPart = char:FindFirstChild("HumanoidRootPart")
+        invisibleHumanoid = char:FindFirstChildOfClass("Humanoid")
+        for _, v in pairs(char:GetDescendants()) do
+            if v:IsA("BasePart") and v.Transparency == 0 then
+                table.insert(invisibleParts, {part = v, origTrans = v.Transparency})
+                v.Transparency = 0.5
+            end
+        end
+        invisibleConnection = RunService.Heartbeat:Connect(function()
+            if not invisibleEnabled or invisibleHidden then return end
+            local root, hum = invisibleRootPart, invisibleHumanoid
+            if not (root and root.Parent and hum and hum.Parent and hum.Health > 0) then return end
+            invisibleHidden = true
+            invisibleOldCF = root.CFrame
+            invisibleOldOffset = hum.CameraOffset
+            -- sembunyi ke atas (bukan ke bawah) supaya ga kena batas void / FallenPartsDestroyHeight
+            local hideCF = invisibleOldCF * CFrame.new(0, 30000, 0)
+            pcall(function()
+                root.CFrame = hideCF
+                hum.CameraOffset = hideCF:ToObjectSpace(CFrame.new(invisibleOldCF.Position)).Position
+            end)
+            RunService.RenderStepped:Wait()
+            restoreInvisiblePosition()
+        end)
+    else
+        if char then
+            for _, data in pairs(invisibleParts) do
+                pcall(function()
+                    if data.part and data.part.Parent then
+                        data.part.Transparency = data.origTrans
+                    end
+                end)
+            end
+            for _, v in pairs(char:GetDescendants()) do
+                if v:IsA("BasePart") and v.Transparency == 0.5 then v.Transparency = 0 end
+            end
+        end
+        invisibleParts = {}
+        invisibleRootPart = nil
+        invisibleHumanoid = nil
+    end
+end
+
+-- aktifkan ulang invisible otomatis setelah respawn
+LocalPlayer.CharacterAdded:Connect(function()
+    if invisibleEnabled then
+        task.wait(1)
+        if invisibleEnabled then toggleInvisible(true) end
+    end
+end)
+
+-- HOLOGRAM CHAMS
+local chamsEnabled = false
+local chamsColor = Color3.fromRGB(0, 255, 0)
+local chamsTransparency = 0.2
+local chamsParts = {}
+local chamsConnections = {}
+
+local playerCounterEnabled = false
+local enemyCountText = nil
+
+local autoParryEnabled = false
+local parryDistance = 8
+local parryCooldown = 0.5
+local lastParryTime = 0
+local parryConnection = nil
+
+local noclipEnabled = false
+local noclipConnection = nil
+
+local speedEnabled = false
+local normalSpeed = 16
+local fastSpeed = 60
+
+local jumpPowerEnabled = false
+local jumpPowerValue = 50
+local infinityJumpEnabled = false
+
+local antiDamageEnabled = false
+local antiDamageConnection = nil
+
+local spinEnabled = false
+local spinSpeed = 50
+local spinConnection = nil
+local spinDirection = 1
+
+local invisibleEnabled = false
+local invisibleConnection = nil
+local invisibleParts = {}
+local invisibleRootPart = nil
+local invisibleHumanoid = nil
+
+local skeletonColor = Color3.fromRGB(0, 255, 0)
+local boxColor = Color3.fromRGB(255, 255, 255)
+local MAX_ESP_DISTANCE = 200000
+
+-- FITUR BYPASS
+local fullBrightEnabled = false
+local originalBrightness = Lighting.Brightness
+local originalClockTime = Lighting.ClockTime
+local originalAmbient = Lighting.Ambient
+local originalColorShift_Bottom = Lighting.ColorShift_Bottom
+local originalColorShift_Top = Lighting.ColorShift_Top
+local originalOutdoorAmbient = Lighting.OutdoorAmbient
+
+local noFogEnabled = false
+local originalFogEnd = Lighting.FogEnd
+local originalFogStart = Lighting.FogStart
+local originalFogColor = Lighting.FogColor
+
+-- ================== ENGINE ACTIONS ==================
+local function startNoclip()
+    if noclipConnection then noclipConnection:Disconnect() end
+    noclipConnection = RunService.Stepped:Connect(function()
+        if noclipEnabled and LocalPlayer.Character then
+            for _, p in pairs(LocalPlayer.Character:GetDescendants()) do
+                if p:IsA("BasePart") then p.CanCollide = false end
+            end
+        end
+    end)
+end
+
+local function stopNoclip()
+    if noclipConnection then noclipConnection:Disconnect() noclipConnection = nil end
+end
+
+local function toggleSpin(state)
+    spinEnabled = state
+    if spinConnection then spinConnection:Disconnect() spinConnection = nil end
+    if state then
+        spinConnection = RunService.Heartbeat:Connect(function()
+            if spinEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                LocalPlayer.Character.HumanoidRootPart.CFrame *= CFrame.Angles(0, math.rad(spinSpeed * spinDirection), 0)
+            end
+        end)
+    end
+end
+
+local function toggleInvisible(state)
+    invisibleEnabled = state
+    if invisibleConnection then invisibleConnection:Disconnect() invisibleConnection = nil end
+    if state and LocalPlayer.Character then
+        invisibleParts = {}
+        invisibleRootPart = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        invisibleHumanoid = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        for _, v in pairs(LocalPlayer.Character:GetDescendants()) do
+            if v:IsA("BasePart") and v.Transparency == 0 then
+                table.insert(invisibleParts, {part = v, origTrans = v.Transparency})
+                v.Transparency = 0.5
+            end
+        end
+        invisibleConnection = RunService.Heartbeat:Connect(function()
+            if invisibleEnabled and invisibleRootPart and invisibleHumanoid then
+                local oldCF = invisibleRootPart.CFrame
+                local oldOffset = invisibleHumanoid.CameraOffset
+                local hideCF = oldCF * CFrame.new(0, -500000, 0)
+                invisibleRootPart.CFrame = hideCF
+                invisibleHumanoid.CameraOffset = hideCF:ToObjectSpace(CFrame.new(oldCF.Position)).Position
+                RunService.RenderStepped:Wait()
+                invisibleRootPart.CFrame = oldCF
+                invisibleHumanoid.CameraOffset = oldOffset
+            end
+        end)
+    else
+        if LocalPlayer.Character then
+            for _, data in pairs(invisibleParts) do
+                pcall(function()
+                    if data.part and data.part.Parent then
+                        data.part.Transparency = data.origTrans
+                    end
+                end)
+            end
+            for _, v in pairs(LocalPlayer.Character:GetDescendants()) do
+                if v:IsA("BasePart") and v.Transparency == 0.5 then v.Transparency = 0 end
+            end
+        end
+        invisibleParts = {}
+        invisibleRootPart = nil
+        invisibleHumanoid = nil
+    end
+end
+
+-- HOLOGRAM CHAMS
+local function applyChams(player)
+    if player == LocalPlayer then return end
+    if isTeammate(player) then return end
+    local char = player.Character
+    if not char then return end
+
+    pcall(function()
+        local old = char:FindFirstChild("ChamsHighlight")
+        if old then old:Destroy() end
+
+        local hl = Instance.new("Highlight")
+        hl.Name = "ChamsHighlight"
+        hl.FillColor = chamsColor
+        hl.FillTransparency = chamsTransparency
+        hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+        hl.OutlineTransparency = 0
+        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        hl.Adornee = char
+        hl.Parent = char
+        chamsParts[player] = hl
+    end)
+end
+
+local function removeChams(player)
+    if not player then return end
+    local hl = chamsParts[player]
+    if hl then pcall(function() hl:Destroy() end) end
+    chamsParts[player] = nil
+    if player.Character then
+        local stray = player.Character:FindFirstChild("ChamsHighlight")
+        if stray then pcall(function() stray:Destroy() end) end
+    end
+end
+
+local function toggleChams(state)
+    chamsEnabled = state
+    if state then
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer then applyChams(player) end
+        end
+        local conn = Players.PlayerAdded:Connect(function(player)
+            player.CharacterAdded:Connect(function()
+                task.wait(0.5)
+                if chamsEnabled and player ~= LocalPlayer then applyChams(player) end
+            end)
+            if chamsEnabled and player ~= LocalPlayer then
+                task.wait(0.5)
+                applyChams(player)
+            end
+        end)
+        table.insert(chamsConnections, conn)
+        local conn2 = Players.PlayerRemoving:Connect(function(player)
+            removeChams(player)
+        end)
+        table.insert(chamsConnections, conn2)
+    else
+        for _, player in pairs(Players:GetPlayers()) do removeChams(player) end
+        for _, conn in pairs(chamsConnections) do pcall(function() conn:Disconnect() end) end
+        chamsConnections = {}
+    end
+end
+
+-- Hologram ikut aturan tim (cek tiap 1 detik: ganti tim / respawn)
+task.spawn(function()
+    while true do
+        task.wait(1)
+        if chamsEnabled then
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer then
+                    if isTeammate(p) then
+                        if chamsParts[p] then removeChams(p) end
+                    elseif p.Character and not (chamsParts[p] and chamsParts[p].Parent == p.Character) then
+                        applyChams(p)
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- FULL BRIGHT
+local function toggleFullBright(state)
+    fullBrightEnabled = state
+    if state then
+        originalBrightness = Lighting.Brightness
+        originalClockTime = Lighting.ClockTime
+        originalAmbient = Lighting.Ambient
+        originalColorShift_Bottom = Lighting.ColorShift_Bottom
+        originalColorShift_Top = Lighting.ColorShift_Top
+        originalOutdoorAmbient = Lighting.OutdoorAmbient
+
+        Lighting.Brightness = 2
+        Lighting.ClockTime = 14
+        Lighting.Ambient = Color3.fromRGB(178, 178, 178)
+        Lighting.ColorShift_Bottom = Color3.fromRGB(0, 0, 0)
+        Lighting.ColorShift_Top = Color3.fromRGB(0, 0, 0)
+        Lighting.OutdoorAmbient = Color3.fromRGB(178, 178, 178)
+        Lighting.GlobalShadows = false
+        Lighting.FogEnd = 100000
+
+        for _, v in pairs(Lighting:GetChildren()) do
+            if v:IsA("Atmosphere") or v:IsA("ColorCorrectionEffect") or v:IsA("BlurEffect") then
+                v.Enabled = false
+            end
+        end
+    else
+        Lighting.Brightness = originalBrightness
+        Lighting.ClockTime = originalClockTime
+        Lighting.Ambient = originalAmbient
+        Lighting.ColorShift_Bottom = originalColorShift_Bottom
+        Lighting.ColorShift_Top = originalColorShift_Top
+        Lighting.OutdoorAmbient = originalOutdoorAmbient
+        Lighting.GlobalShadows = true
+        Lighting.FogEnd = originalFogEnd or 1000
+        for _, v in pairs(Lighting:GetChildren()) do
+            if v:IsA("Atmosphere") or v:IsA("ColorCorrectionEffect") or v:IsA("BlurEffect") then
+                v.Enabled = true
+            end
+        end
+    end
+end
+
+-- NO FOG
+local originalAtmosphereDensity = nil
+local originalAtmosphereHaze = nil
+
+local function toggleNoFog(state)
+    noFogEnabled = state
+    if state then
+        originalFogEnd = Lighting.FogEnd
+        originalFogStart = Lighting.FogStart
+        originalFogColor = Lighting.FogColor
+        Lighting.FogEnd = 10000000
+        Lighting.FogStart = 10000000
+        for _, v in pairs(Lighting:GetChildren()) do
+            if v:IsA("Atmosphere") then
+                originalAtmosphereDensity = v.Density
+                originalAtmosphereHaze = v.Haze
+                v.Density = 0
+                v.Haze = 0
+            end
+        end
+    else
+        Lighting.FogEnd = originalFogEnd or 1000
+        Lighting.FogStart = originalFogStart or 0
+        Lighting.FogColor = originalFogColor or Color3.fromRGB(127, 127, 127)
+        for _, v in pairs(Lighting:GetChildren()) do
+            if v:IsA("Atmosphere") then
+                v.Density = originalAtmosphereDensity or 0.3
+                v.Haze = originalAtmosphereHaze or 0
+            end
+        end
+    end
+end
+
+-- REJOIN SERVER
+local function rejoinServer()
+    if UI then
+        UI:Notify({
+            Title = "Rejoin",
+            Content = "Sedang merejoin server...",
+            Duration = 3
+        })
+    end
+    task.wait(1)
+    if #Players:GetPlayers() <= 1 then
+        LocalPlayer:Kick("\nRejoining...")
+        task.wait(0.5)
+        TeleportService:Teleport(game.PlaceId, LocalPlayer)
+    else
+        TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+    end
+end
+
+-- SERVER HOP
+local function serverHop()
+    if UI then
+        UI:Notify({
+            Title = "Server Hop",
+            Content = "Mencari server baru...",
+            Duration = 3
+        })
+    end
+    task.wait(1)
+
+    local success, err = pcall(function()
+        local serverList = {}
+        local req = game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100")
+        local decoded = HttpService:JSONDecode(req)
+
+        if decoded and decoded.data then
+            for _, server in ipairs(decoded.data) do
+                if server.playing < server.maxPlayers and server.id ~= game.JobId then
+                    table.insert(serverList, server.id)
+                end
+            end
+        end
+
+        if #serverList > 0 then
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, serverList[math.random(1, #serverList)], LocalPlayer)
+        else
+            error("Tidak menemukan server alternatif.")
+        end
+    end)
+
+    if not success then
+        if UI then
+            UI:Notify({
+                Title = "Server Hop",
+                Content = "Mencoba metode alternatif...",
+                Duration = 3
+            })
+        end
+        task.wait(1)
+        TeleportService:Teleport(game.PlaceId, LocalPlayer)
+    end
+end
+
+-- GOD MODE
+local function toggleGodMode(state)
+    antiDamageEnabled = state
+    if antiDamageConnection then antiDamageConnection:Disconnect() antiDamageConnection = nil end
+
+    if state then
+        antiDamageConnection = RunService.Heartbeat:Connect(function()
+            if antiDamageEnabled and LocalPlayer.Character then
+                local humanoid = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+                if humanoid then
+                    if humanoid.Health > 0 and humanoid.Health < humanoid.MaxHealth then
+                        humanoid.Health = humanoid.MaxHealth
+                    end
+                end
+            end
+        end)
+    end
+end
+
+UserInputService.JumpRequest:Connect(function()
+    if infinityJumpEnabled and LocalPlayer.Character then
+        local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+    end
+end)
+
+RunService.Heartbeat:Connect(function()
+    if LocalPlayer.Character then
+        local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hum and jumpPowerEnabled then
+            hum.UseJumpPower = true
+            hum.JumpPower = jumpPowerValue
+        end
+    end
+end)
+
+-- ================== ESP SYSTEM ==================
+local function createPlayerCounter()
+    if enemyCountText then pcall(function() enemyCountText:Remove() end) end
+    enemyCountText = Drawing.new("Text")
+    enemyCountText.Size = 22
+    enemyCountText.Color = Color3.fromRGB(255, 255, 255)
+    enemyCountText.Center = true
+    enemyCountText.Outline = true
+    enemyCountText.Position = Vector2.new(Camera.ViewportSize.X / 2, 55)
+    enemyCountText.Visible = false
+    enemyCountText.Text = "PLAYERS: 0"
+end
+
+local function createESP(player)
+    if player == LocalPlayer then return end
+    local box = Drawing.new("Square") box.Thickness = 1.8 box.Filled = false box.Visible = false
+    box.Color = boxColor
+
+    local name = Drawing.new("Text") name.Size = 15 name.Center = true name.Outline = true name.Visible = false
+    name.Color = Color3.fromRGB(255, 0, 0)
+
+    local dist = Drawing.new("Text") dist.Size = 12 dist.Center = true dist.Outline = true dist.Visible = false
+    dist.Color = Color3.fromRGB(200, 200, 200)
+
+    local line = Drawing.new("Line") line.Thickness = 1.8 line.Visible = false
+    line.Color = lineColor
+
+    local healthBg = Drawing.new("Square") healthBg.Filled = true healthBg.Visible = false
+    local healthFg = Drawing.new("Square") healthFg.Filled = true healthFg.Visible = false
+
+    ESPTable[player] = {box, name, dist, line, healthBg, healthFg}
+end
+
+local function createSkeleton(player)
+    if player == LocalPlayer then return end
+    local lines = {}
+    local joints = {
+        {"Head","UpperTorso"},{"UpperTorso","LowerTorso"},
+        {"UpperTorso","LeftUpperArm"},{"LeftUpperArm","LeftLowerArm"},
+        {"UpperTorso","RightUpperArm"},{"RightUpperArm","RightLowerArm"},
+        {"LowerTorso","LeftUpperLeg"},{"LeftUpperLeg","LeftLowerLeg"},
+        {"LowerTorso","RightUpperLeg"},{"RightUpperLeg","RightLowerLeg"}
+    }
+    for i=1, #joints do
+        local l = Drawing.new("Line") l.Thickness = 2 l.Color = Color3.fromRGB(255, 255, 255) l.Visible = false
+        table.insert(lines, {l, joints[i][1], joints[i][2]})
+    end
+    SkeletonESP[player] = lines
+end
+
+-- ================== RAINBOW COLOR HELPER ==================
+local rainbowHue = 0
+local function getRainbowColor()
+    rainbowHue = (rainbowHue + 0.005) % 1
+    return Color3.fromHSV(rainbowHue, 1, 1)
+end
+
+RunService.RenderStepped:Connect(function()
+    local myChar = LocalPlayer.Character
+    local myPos = myChar and myChar:FindFirstChild("HumanoidRootPart") and myChar.HumanoidRootPart.Position
+    local screenCount = 0
+    local rainbowColor = getRainbowColor()
+
+    for player, esp in pairs(ESPTable) do
+        local box, name, distText, line, hBg, hFg = unpack(esp)
+        if isTeammate(player) then
+            box.Visible = false; name.Visible = false; distText.Visible = false
+            line.Visible = false; hBg.Visible = false; hFg.Visible = false
+            continue
+        end
+        local char = player.Character
+        if char and char:FindFirstChild("HumanoidRootPart") and char:FindFirstChild("Head") then
+            local hrp = char.HumanoidRootPart
+            local head = char.Head
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            local pos, visible = Camera:WorldToViewportPoint(hrp.Position)
+            local distance = myPos and (myPos - hrp.Position).Magnitude or 9999
+
+            local vp = Camera.ViewportSize
+            local screenX = math.clamp(pos.X, 10, vp.X - 10)
+            local screenY = math.clamp(pos.Y, 10, vp.Y - 10)
+            local isOnScreen = visible and pos.Z > 0
+
+            if isOnScreen and distance <= MAX_ESP_DISTANCE then
+                screenCount = screenCount + 1
+                local top    = Camera:WorldToViewportPoint(head.Position + Vector3.new(0, 0.5, 0))
+                local bottom = Camera:WorldToViewportPoint(hrp.Position  - Vector3.new(0, 3,   0))
+                local height = math.abs(top.Y - bottom.Y)
+                local width  = height / 2
+
+                height = math.max(height, 10)
+                width  = math.max(width,  5)
+
+                local boxX = math.clamp(screenX - width/2, 2, vp.X - width - 2)
+                local boxTopY = math.clamp(top.Y, 2, vp.Y - height - 2)
+
+                if espEnabled then
+                    box.Size     = Vector2.new(width, height)
+                    box.Position = Vector2.new(boxX, boxTopY)
+                    box.Color    = boxColor
+                    box.Visible  = true
+
+                    distText.Text     = math.floor(distance).."m"
+                    distText.Position = Vector2.new(screenX, boxTopY + height + 4)
+                    distText.Color    = Color3.fromRGB(200, 200, 200)
+                    distText.Visible  = true
+
+                    if espNameEnabled then
+                        name.Position = Vector2.new(screenX, boxTopY - 18)
+                        name.Text     = "Putzzdev Xit"
+                        name.Color    = rainbowColor
+                        name.Visible  = true
+                    else
+                        name.Visible = false
+                    end
+
+                    if espHealthEnabled and hum then
+                        local pct = math.clamp(hum.Health / hum.MaxHealth, 0, 1)
+                        hBg.Size     = Vector2.new(4, height)
+                        hBg.Position = Vector2.new(boxX + width + 3, boxTopY)
+                        hBg.Color    = Color3.fromRGB(40, 40, 40)
+                        hBg.Visible  = true
+                        hFg.Size     = Vector2.new(4, height * pct)
+                        hFg.Position = Vector2.new(boxX + width + 3, boxTopY + height - (height * pct))
+                        hFg.Color    = Color3.fromRGB(255*(1-pct), 255*pct, 0)
+                        hFg.Visible  = true
+                    else
+                        hBg.Visible = false
+                        hFg.Visible = false
+                    end
+                else
+                    box.Visible = false; name.Visible = false; distText.Visible = false
+                    hBg.Visible = false; hFg.Visible = false
+                end
+            else
+                box.Visible = false; name.Visible = false; distText.Visible = false
+                hBg.Visible = false; hFg.Visible = false
+            end
+
+            if lineEnabled and visible and pos.Z > 0 and distance <= MAX_ESP_DISTANCE then
+                local top2 = Camera:WorldToViewportPoint(head.Position + Vector3.new(0, 0.5, 0))
+                local lineToX = math.clamp(top2.X, 2, vp.X - 2)
+                local lineToY = math.clamp(top2.Y, 2, vp.Y - 2)
+                line.From    = Vector2.new(vp.X / 2, 0)
+                line.To      = Vector2.new(lineToX, lineToY)
+                line.Color   = lineColor
+                line.Visible = true
+            else
+                line.Visible = false
+            end
+        end
+    end
+
+    if skeletonEnabled then
+        for player, lines in pairs(SkeletonESP) do
+            if isTeammate(player) then
+                for _, ld in pairs(lines) do ld[1].Visible = false end
+                continue
+            end
+            local char = player.Character
+            if char and char:FindFirstChild("HumanoidRootPart") and myPos then
+                for _, lData in pairs(lines) do
+                    local l, p1, p2 = lData[1], char:FindFirstChild(lData[2]), char:FindFirstChild(lData[3])
+                    if p1 and p2 then
+                        local pos1, vis1 = Camera:WorldToViewportPoint(p1.Position)
+                        local pos2, vis2 = Camera:WorldToViewportPoint(p2.Position)
+                        if vis1 and vis2 then
+                            l.From = Vector2.new(pos1.X, pos1.Y)
+                            l.To = Vector2.new(pos2.X, pos2.Y)
+                            l.Color = Color3.fromRGB(255, 255, 255)
+                            l.Visible = true
+                        else l.Visible = false end
+                    else l.Visible = false end
+                end
+            else
+                for _, ld in pairs(lines) do ld[1].Visible = false end
+            end
+        end
+    else
+        for _, lines in pairs(SkeletonESP) do for _, ld in pairs(lines) do ld[1].Visible = false end end
+    end
+
+    if playerCounterEnabled and enemyCountText then
+        enemyCountText.Text = "PLAYERS: " .. screenCount
+        enemyCountText.Visible = true
+    elseif enemyCountText then
+        enemyCountText.Visible = false
+    end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(5)
+        for part, _ in pairs(chamsParts) do
+            if not part or not part.Parent then
+                chamsParts[part] = nil
+            end
+        end
+    end
+end)
+
+-- ================== MAIN UI (custom) ==================
+local function loadMainScript()
+    if mainWindowLoaded then return end
+    mainWindowLoaded = true
+
+    createPlayerCounter()
+
+    local Window = UI:CreateWindow({
+        Name = "Putzzdev XIT",
+        LoadingTitle = "Drip Client",
+        LoadingSubtitle = "Premium v8.2",
+    })
+
+    -- ================== TAB MAIN ==================
+    local TabMain = Window:CreateTab("Main", "zap")
+
+    TabMain:CreateDivider()
+
+    TabMain:CreateToggle({
+        Name = "Speed Boost",
+        CurrentValue = false,
+        Flag = "SpeedBoost",
+        Callback = function(state)
+            speedEnabled = state
+            local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+            if hum then hum.WalkSpeed = state and fastSpeed or normalSpeed end
+        end,
+    })
+
+    TabMain:CreateSlider({
+        Name = "Walk Speed",
+        Range = {16, 500},
+        Increment = 1,
+        Suffix = "",
+        CurrentValue = fastSpeed,
+        Flag = "WalkSpeed",
+        Callback = function(val)
+            fastSpeed = val
+            if speedEnabled then
+                local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+                if hum then hum.WalkSpeed = val end
+            end
+        end,
+    })
+
+    TabMain:CreateDivider()
+
+    TabMain:CreateToggle({
+        Name = "NoClip",
+        CurrentValue = false,
+        Flag = "NoClip",
+        Callback = function(state)
+            noclipEnabled = state
+            if state then startNoclip() else stopNoclip() end
+        end,
+    })
+
+    TabMain:CreateToggle({
+        Name = "Infinity Jump",
+        CurrentValue = false,
+        Flag = "InfJump",
+        Callback = function(state)
+            infinityJumpEnabled = state
+        end,
+    })
+
+    TabMain:CreateToggle({
+        Name = "God Mode",
+        CurrentValue = false,
+        Flag = "GodMode",
+        Callback = function(state)
+            toggleGodMode(state)
+        end,
+    })
+
+    TabMain:CreateDivider()
+
+    TabMain:CreateToggle({
+        Name = "Spin Muter",
+        CurrentValue = false,
+        Flag = "Spin",
+        Callback = function(state)
+            toggleSpin(state)
+        end,
+    })
+
+    TabMain:CreateSlider({
+        Name = "Spin Speed",
+        Range = {1, 200},
+        Increment = 1,
+        Suffix = "",
+        CurrentValue = spinSpeed,
+        Flag = "SpinSpeed",
+        Callback = function(val)
+            spinSpeed = val
+        end,
+    })
+
+    TabMain:CreateToggle({
+        Name = "Invisible Mode",
+        CurrentValue = false,
+        Flag = "Invisible",
+        Callback = function(state)
+            toggleInvisible(state)
+        end,
+    })
+
+    -- ================== AIMLOCK (JARAK MAKS 100 STUD) ==================
+    TabMain:CreateDivider()
+    TabMain:CreateSection("Aimlock")
+
+    local AIMLOCK_RANGE  = 100   -- jarak maksimal (stud)
+    local AIMLOCK_SMOOTH = 0.3   -- 0.01 = pelan, 1 = instan
+    local aimlockEnabled = false
+    local aimlockConn    = nil
+    local aimlockCurrent = nil   -- target yang sedang dikunci
+
+    local function isValidAimTarget(p, myPos)
+        if not p or p == LocalPlayer then return nil end
+        if isTeammate(p) then return nil end -- skip teman satu tim
+        local char = p.Character
+        local hum  = char and char:FindFirstChildOfClass("Humanoid")
+        local head = char and char:FindFirstChild("Head")
+        if not (hum and head) or hum.Health <= 0 then return nil end
+        local dist = (head.Position - myPos).Magnitude
+        if dist > AIMLOCK_RANGE then return nil end
+        -- wall check: jangan kunci target yang ketutup tembok
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        params.FilterDescendantsInstances = {LocalPlayer.Character, char}
+        params.IgnoreWater = true
+        local origin = Camera.CFrame.Position
+        if workspace:Raycast(origin, head.Position - origin, params) then return nil end
+        return head, dist
+    end
+
+    local function getAimTarget()
+        local myChar = LocalPlayer.Character
+        local myHRP  = myChar and myChar:FindFirstChild("HumanoidRootPart")
+        if not myHRP then return nil end
+        local myPos = myHRP.Position
+
+        -- tetap kunci target lama selama masih valid (ga loncat-loncat)
+        if aimlockCurrent then
+            local head = isValidAimTarget(aimlockCurrent, myPos)
+            if head then return head end
+            aimlockCurrent = nil
+        end
+
+        -- cari yang paling dekat ke crosshair (layar), dalam jarak 100 stud
+        local vp = Camera.ViewportSize
+        local cx, cy = vp.X/2, vp.Y/2
+        local bestHead, bestPlayer, bestScore = nil, nil, math.huge
+        for _, p in ipairs(Players:GetPlayers()) do
+            local head, dist = isValidAimTarget(p, myPos)
+            if head then
+                local sp, onScreen = Camera:WorldToViewportPoint(head.Position)
+                if onScreen then
+                    local score = math.sqrt((sp.X-cx)^2 + (sp.Y-cy)^2) + dist * 0.5
+                    if score < bestScore then
+                        bestScore, bestHead, bestPlayer = score, head, p
+                    end
+                end
+            end
+        end
+        aimlockCurrent = bestPlayer
+        return bestHead
+    end
+
+    local function startAimlock()
+        if aimlockConn then aimlockConn:Disconnect() end
+        aimlockConn = RunService.RenderStepped:Connect(function()
+            if not aimlockEnabled then return end
+            local head = getAimTarget()
+            if not head then return end
+            local camPos = Camera.CFrame.Position
+            Camera.CFrame = Camera.CFrame:Lerp(CFrame.new(camPos, head.Position), AIMLOCK_SMOOTH)
+        end)
+    end
+
+    TabMain:CreateToggle({
+        Name = "Aimlock (maks 100 stud)",
+        CurrentValue = false,
+        Flag = "AimlockToggle",
+        Callback = function(state)
+            aimlockEnabled = state
+            aimlockCurrent = nil
+            if state then
+                startAimlock()
+                UI:Notify({Title="Aimlock", Content="Aktif! Jarak maks 100 stud.", Duration=2})
+            else
+                if aimlockConn then aimlockConn:Disconnect(); aimlockConn = nil end
+                UI:Notify({Title="Aimlock", Content="Dinonaktifkan.", Duration=2})
+            end
+        end,
+    })
+
+    -- ================== TAB ESP ==================
+    local TabESP = Window:CreateTab("ESP", "eye")
+
+    TabESP:CreateToggle({
+        Name = "ESP Box",
+        CurrentValue = false,
+        Flag = "ESPBox",
+        Callback = function(state)
+            espEnabled = state
+        end,
+    })
+
+    TabESP:CreateToggle({
+        Name = "ESP Name",
+        CurrentValue = false,
+        Flag = "ESPName",
+        Callback = function(state)
+            espNameEnabled = state
+        end,
+    })
+
+    TabESP:CreateToggle({
+        Name = "ESP Health",
+        CurrentValue = false,
+        Flag = "ESPHealth",
+        Callback = function(state)
+            espHealthEnabled = state
+        end,
+    })
+
+    TabESP:CreateToggle({
+        Name = "ESP Line",
+        CurrentValue = false,
+        Flag = "ESPLine",
+        Callback = function(state)
+            lineEnabled = state
+        end,
+    })
+
+    TabESP:CreateToggle({
+        Name = "ESP Skeleton",
+        CurrentValue = false,
+        Flag = "ESPSkeleton",
+        Callback = function(state)
+            skeletonEnabled = state
+        end,
+    })
+
+    TabESP:CreateToggle({
+        Name = "Player Counter",
+        CurrentValue = false,
+        Flag = "PlayerCounter",
+        Callback = function(state)
+            playerCounterEnabled = state
+        end,
+    })
+
+    TabESP:CreateToggle({
+        Name = "HOLOGRAM",
+        CurrentValue = false,
+        Flag = "Hologram",
+        Callback = function(state)
+            toggleChams(state)
+            if UI then
+                UI:Notify({
+                    Title = "Hologram",
+                    Content = state and "Hologram DI-AKTIFKAN" or "Hologram Dinonaktifkan",
+                    Duration = 2
+                })
+            end
+        end,
+    })
+
+    -- ================== TAB SETTINGS ==================
+    local TabSettings = Window:CreateTab("Settings", "settings")
+
+    -- ================== ESP COLOR PICKER ==================
+    TabSettings:CreateDivider()
+    TabSettings:CreateSection("ESP Color (Line + Box)")
+
+    TabSettings:CreateColorPicker({
+        Name = "ESP Line & Box Color",
+        Color = Color3.fromRGB(255, 255, 255),
+        Flag = "ESPColorPicker",
+        Callback = function(color)
+            lineColor = color
+            boxColor = color
+        end,
+    })
+
+    -- ================== FULL BRIGHT ==================
+    TabSettings:CreateDivider()
+    TabSettings:CreateSection("Full Bright")
+
+    TabSettings:CreateToggle({
+        Name = "Full Bright",
+        CurrentValue = false,
+        Flag = "FullBright",
+        Callback = function(state)
+            toggleFullBright(state)
+            if UI then
+                UI:Notify({
+                    Title = "Full Bright",
+                    Content = state and "Full Bright diaktifkan" or "Full Bright dinonaktifkan",
+                    Duration = 2
+                })
+            end
+        end,
+    })
+
+    -- ================== NO FOG ==================
+    TabSettings:CreateDivider()
+    TabSettings:CreateSection("No Fog")
+
+    TabSettings:CreateToggle({
+        Name = "No Fog",
+        CurrentValue = false,
+        Flag = "NoFog",
+        Callback = function(state)
+            toggleNoFog(state)
+            if UI then
+                UI:Notify({
+                    Title = "No Fog",
+                    Content = state and "No Fog diaktifkan" or "No Fog dinonaktifkan",
+                    Duration = 2
+                })
+            end
+        end,
+    })
+
+    -- ================== SERVER CONTROL ==================
+    TabSettings:CreateDivider()
+    TabSettings:CreateSection("Server Control")
+
+    TabSettings:CreateButton({
+        Name = "Rejoin Server",
+        Callback = function()
+            rejoinServer()
+        end,
+    })
+
+    TabSettings:CreateButton({
+        Name = "Server Hop",
+        Callback = function()
+            serverHop()
+        end,
+    })
+
+    TabSettings:CreateDivider()
+    TabSettings:CreateSection("Config")
+    TabSettings:CreateLabel("Pengaturan tersimpan otomatis & dimuat saat execute")
+
+    TabSettings:CreateButton({
+        Name = "Reset Config",
+        Callback = function()
+            local ok = pcall(function()
+                if delfile and isfile and isfile(UI.ConfigPath) then
+                    delfile(UI.ConfigPath)
+                end
+            end)
+            UI:Notify({Title = "Config", Content = ok and "Config direset. Execute ulang script." or "Gagal reset config.", Duration = 3})
+        end,
+    })
+
+    TabSettings:CreateDivider()
+    TabSettings:CreateSection("Informasi")
+    TabSettings:CreateLabel("Bypass direkomendasikan diaktifkan")
+
+    -- ================== TAB INFO ==================
+    local TabInfo = Window:CreateTab("Info")
+
+    TabInfo:CreateSection("Akun")
+    TabInfo:CreateStat("Nama", LocalPlayer.Name)
+    TabInfo:CreateStat("Display name", LocalPlayer.DisplayName)
+    TabInfo:CreateStat("User ID", tostring(LocalPlayer.UserId))
+    TabInfo:CreateStat("Executor", userExecutor)
+
+    TabInfo:CreateDivider()
+    TabInfo:CreateSection("Lisensi")
+    TabInfo:CreateStat("Paket", keyJenis ~= "" and keyJenis or "Tidak diketahui")
+    local countdownStat = TabInfo:CreateStat("Sisa waktu", "Memuat...")
+
+    task.spawn(function()
+        local warned = false
+        while true do
+            task.wait(1)
+            if keyValidGlobal and keyExpiryTime > 0 then
+                local _, _, _, _, timeStr = getTimeRemaining(keyExpiryTime)
+                local expired = os.time() > keyExpiryTime
+                pcall(function() countdownStat:Set(timeStr, expired and "bad" or "good") end)
+                if expired and not warned then
+                    warned = true
+                    UI:Notify({Title = "Key expired", Content = "Masa aktif key kamu sudah habis.", Duration = 5, Kind = "bad"})
+                end
+            end
+        end
+    end)
+
+    TabInfo:CreateButton({
+        Name = "Salin link get key",
+        Callback = function()
+            if setclipboard then
+                setclipboard(WEBSITE_URL)
+                UI:Notify({Title = "Link disalin", Content = "Buka browser lalu paste link-nya.", Duration = 3, Kind = "good"})
+            else
+                UI:Notify({Title = "Link get key", Content = WEBSITE_URL, Duration = 6})
+            end
+        end,
+    })
+
+    TabInfo:CreateDivider()
+    TabInfo:CreateSection("Developer")
+    TabInfo:CreateStat("Developer", "Putzzdev")
+    TabInfo:CreateStat("WhatsApp", "088976255131")
+
+    TabInfo:CreateDivider()
+    TabInfo:CreateParagraph({
+        Title = "Terima kasih",
+        Content = "Terima kasih telah menggunakan script Drip Client, jangan lupa support developer!",
+    })
+
+
+    -- ================== LOAD CONFIG TERSIMPAN ==================
+    task.wait(0.5)
+    pcall(function() UI:LoadConfiguration() end)
+end
+
+-- ================== ESP PLAYER INIT ==================
+for _, p in pairs(Players:GetPlayers()) do
+    createESP(p)
+    createSkeleton(p)
+end
+
+Players.PlayerAdded:Connect(function(p)
+    createESP(p)
+    createSkeleton(p)
+    if chamsEnabled then
+        task.wait(0.5)
+        applyChams(p)
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(p)
+    if ESPTable[p] then
+        for _, d in pairs(ESPTable[p]) do
+            pcall(function() d:Remove() end)
+        end
+        ESPTable[p] = nil
+    end
+    if SkeletonESP[p] then
+        for _, ld in pairs(SkeletonESP[p]) do
+            pcall(function() ld[1]:Remove() end)
+        end
+        SkeletonESP[p] = nil
+    end
+    removeChams(p)
+end)
+
+-- ================== LOGIN KEY ==================
+local function startKeySystem()
+    local screen
+    screen = UI:CreateKeyScreen({
+        Eyebrow  = "Akses premium",
+        Title    = "Putzzdev XIT",
+        Subtitle = "Masukkan key untuk membuka menu.",
+        Footer   = "Executor: " .. userExecutor .. "  -  v8.2",
+        Prefill  = loadLastKey(),
+        OnSubmit = function(rawKey)
+            local inputKey = (tostring(rawKey):gsub("%s+", ""))
+            if inputKey == "" then
+                screen:SetStatus("Key tidak boleh kosong", "bad")
+                return
+            end
+
+            screen:SetBusy(true)
+            screen:SetStatus("Memeriksa key ke server...", "info")
+
+            local ok, valid, message = pcall(checkKeyExpiry, inputKey)
+            if not ok then valid, message = false, "Terjadi kesalahan saat verifikasi" end
+
+            if valid then
+                saveLastKey(inputKey)
+                screen:SetStatus("Key valid, memuat menu...", "good")
+                task.wait(0.8)
+                screen:Destroy()
+                task.wait(0.3)
+                loadMainScript()
+            else
+                screen:SetBusy(false)
+                screen:SetStatus(message, "bad")
+            end
+        end,
+        OnGetKey = function()
+            if setclipboard then
+                setclipboard(WEBSITE_URL)
+                screen:SetStatus("Link disalin. Buka browser lalu paste.", "good")
+            else
+                screen:SetStatus(WEBSITE_URL, "info")
+            end
+        end,
+    })
+end
+
+-- ================== START ==================
+startKeySystem()
