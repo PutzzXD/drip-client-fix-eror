@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Camera = workspace.CurrentCamera
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function() Camera = workspace.CurrentCamera end)
 local LocalPlayer = Players.LocalPlayer
 local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
@@ -275,21 +276,24 @@ local originalFogStart = Lighting.FogStart
 local originalFogColor = Lighting.FogColor
 
 
--- ================== UI (buatan sendiri, tanpa library eksternal) ==================
+-- ================== CUSTOM UI (buatan sendiri, tanpa library eksternal) ==================
 local UI = {}
 do
     local T = {
-        Bg       = Color3.fromRGB(20, 21, 23),
-        Surface  = Color3.fromRGB(27, 29, 32),
-        Raised   = Color3.fromRGB(36, 38, 42),
-        Line     = Color3.fromRGB(47, 50, 55),
-        Text     = Color3.fromRGB(233, 235, 238),
-        Sub      = Color3.fromRGB(140, 146, 154),
-        Accent   = Color3.fromRGB(238, 170, 72),
-        OnAccent = Color3.fromRGB(26, 19, 8),
-        Good     = Color3.fromRGB(96, 199, 128),
-        Bad      = Color3.fromRGB(232, 99, 99),
+        Bg     = Color3.fromRGB(13, 14, 30),
+        Panel  = Color3.fromRGB(21, 22, 44),
+        Raised = Color3.fromRGB(30, 31, 62),
+        Line   = Color3.fromRGB(46, 48, 92),
+        Text   = Color3.fromRGB(240, 241, 255),
+        Sub    = Color3.fromRGB(150, 154, 196),
+        Blue   = Color3.fromRGB(59, 130, 246),
+        Violet = Color3.fromRGB(139, 92, 246),
+        Mid    = Color3.fromRGB(99, 111, 246),
+        Bad    = Color3.fromRGB(240, 98, 130),
+        Good   = Color3.fromRGB(96, 199, 128),
     }
+    local WHITE = Color3.new(1, 1, 1)
+    local ACCENT = ColorSequence.new(T.Blue, T.Violet)
     local FONT, BOLD = Enum.Font.GothamMedium, Enum.Font.GothamBold
     local FOLDER = "PutzzdevXIT"
     UI.ConfigPath = FOLDER .. "/PutzzConfig.json"
@@ -304,8 +308,8 @@ do
         if parent then o.Parent = parent end
         return o
     end
-    local function tween(obj, t, props)
-        TweenService:Create(obj, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props):Play()
+    local function tween(obj, t, props, style, dir)
+        TweenService:Create(obj, TweenInfo.new(t, style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out), props):Play()
     end
     local function round(obj, r)
         new("UICorner", {CornerRadius = UDim.new(0, r), Parent = obj})
@@ -315,6 +319,9 @@ do
             Color = col or T.Line, Thickness = th or 1, Transparency = tr or 0,
             ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = obj,
         })
+    end
+    local function grad(obj, rot)
+        return new("UIGradient", {Color = ACCENT, Rotation = rot or 0, Parent = obj})
     end
     local function padding(obj, l, t, r, b)
         new("UIPadding", {
@@ -338,6 +345,15 @@ do
             local ok, err = pcall(cb, ...)
             if not ok then warn("[UI] " .. tostring(err)) end
         end
+    end
+
+    -- efek tekan: mengecil halus lalu memantul balik
+    local function pressFx(hit, scaleObj, down)
+        down = down or 0.96
+        hit.MouseButton1Down:Connect(function() tween(scaleObj, 0.09, {Scale = down}) end)
+        local function release() tween(scaleObj, 0.3, {Scale = 1}, Enum.EasingStyle.Back) end
+        hit.MouseButton1Up:Connect(release)
+        hit.MouseLeave:Connect(release)
     end
 
     local function makeDraggable(handle, target, onClick)
@@ -437,29 +453,34 @@ do
     function UI:Notify(o)
         if not toastHolder then return end
         o = o or {}
-        local barColor = (o.Kind == "bad" and T.Bad) or (o.Kind == "good" and T.Good) or T.Accent
         local toast = new("CanvasGroup", {
             Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-            BackgroundColor3 = T.Surface, BorderSizePixel = 0, GroupTransparency = 1, Parent = toastHolder,
+            BackgroundColor3 = T.Panel, BorderSizePixel = 0, GroupTransparency = 1, Parent = toastHolder,
         })
-        round(toast, 8)
-        stroke(toast, T.Line, 1, 0)
-        new("Frame", {Size = UDim2.new(0, 3, 1, 0), BackgroundColor3 = barColor, BorderSizePixel = 0, Parent = toast})
+        round(toast, 10)
+        local ts = stroke(toast, T.Line, 1, 0)
+        local bar = new("Frame", {Size = UDim2.new(0, 3, 1, 0), BackgroundColor3 = WHITE, BorderSizePixel = 0, Parent = toast})
+        local barGrad = grad(bar, 90)
+        if o.Kind == "bad" then barGrad:Destroy() bar.BackgroundColor3 = T.Bad end
         local body = new("Frame", {
             Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = toast,
         })
         padding(body, 16, 10, 12, 10)
-        new("UIListLayout", {Padding = UDim.new(0, 2), Parent = body})
-        text(body, {Size = UDim2.new(1, 0, 0, 16), Font = BOLD, TextSize = 13, Text = tostring(o.Title or ""), LayoutOrder = 1})
+        new("UIListLayout", {Padding = UDim.new(0, 3), Parent = body})
+        local title = text(body, {
+            Size = UDim2.new(1, 0, 0, 16), Font = BOLD, TextSize = 12, TextColor3 = WHITE,
+            Text = string.upper(tostring(o.Title or "")), LayoutOrder = 1,
+        })
+        grad(title, 0)
         text(body, {
-            Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 13, TextColor3 = T.Sub,
+            Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 13, TextColor3 = T.Text,
             TextWrapped = true, Text = tostring(o.Content or ""), LayoutOrder = 2,
         })
-        tween(toast, 0.15, {GroupTransparency = 0})
+        tween(toast, 0.3, {GroupTransparency = 0})
         task.delay(o.Duration or 3, function()
             if toast and toast.Parent then
-                tween(toast, 0.2, {GroupTransparency = 1})
-                task.wait(0.25)
+                tween(toast, 0.35, {GroupTransparency = 1})
+                task.wait(0.4)
                 toast:Destroy()
             end
         end)
@@ -480,80 +501,100 @@ do
         gui.Parent = parent
 
         local vp = Camera.ViewportSize
-        local W = math.clamp(math.floor(vp.X * 0.90), 340, 560)
-        local H = math.clamp(math.floor(vp.Y * 0.86), 250, 400)
+        local W = math.clamp(math.floor(vp.X * 0.90), 340, 600)
+        local H = math.clamp(math.floor(vp.Y * 0.86), 240, 380)
 
         local main = new("Frame", {
             Name = "Main", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0),
-            Size = UDim2.new(0, W, 0, H), BackgroundColor3 = T.Bg, BorderSizePixel = 0, ClipsDescendants = true, Parent = gui,
+            Size = UDim2.new(0, W, 0, H), BackgroundColor3 = WHITE, BorderSizePixel = 0, ClipsDescendants = true, Parent = gui,
         })
-        round(main, 10)
-        stroke(main, T.Line, 1, 0)
-        local scale = new("UIScale", {Scale = 1, Parent = main})
+        round(main, 14)
+        new("UIGradient", {
+            Color = ColorSequence.new(Color3.fromRGB(22, 21, 48), Color3.fromRGB(11, 12, 27)),
+            Rotation = 90, Parent = main,
+        })
+        local mainStroke = stroke(main, WHITE, 1.5, 0.15)
+        grad(mainStroke, 45)
+        local scale = new("UIScale", {Scale = 0.92, Parent = main})
+        tween(scale, 0.35, {Scale = 1}, Enum.EasingStyle.Back)
 
         -- header
         local header = new("Frame", {Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, Parent = main})
-        local titleRow = new("Frame", {
-            Position = UDim2.new(0, 16, 0, 0), Size = UDim2.new(1, -100, 1, 0), BackgroundTransparency = 1, Parent = header,
-        })
-        new("UIListLayout", {
-            FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center,
-            Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = titleRow,
-        })
-        text(titleRow, {
-            Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, Font = BOLD, TextSize = 15,
-            Text = tostring(cfg.Name or "Hub"), LayoutOrder = 1,
-        })
-        text(titleRow, {
-            Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, TextSize = 12, TextColor3 = T.Sub,
-            Text = tostring(cfg.LoadingSubtitle or ""), LayoutOrder = 2,
+        text(header, {
+            Position = UDim2.new(0, 16, 0, 0), Size = UDim2.new(1, -110, 1, 0), TextSize = 15, RichText = true,
+            TextTruncate = Enum.TextTruncate.AtEnd, Font = BOLD,
+            Text = string.upper(tostring(cfg.Name or "Hub")) .. '  <font color="#9699C4" size="12">' .. tostring(cfg.LoadingSubtitle or "") .. "</font>",
         })
 
         local function iconBtn(xOff, kind)
             local b = new("TextButton", {
-                Size = UDim2.new(0, 40, 0, 44), Position = UDim2.new(1, xOff, 0, 0), BackgroundTransparency = 1,
+                Size = UDim2.new(0, 36, 0, 36), AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.new(1, xOff, 0, 22), BackgroundColor3 = T.Raised, BackgroundTransparency = 1,
                 AutoButtonColor = false, Text = "", Parent = header,
             })
+            round(b, 10)
+            local s = new("UIScale", {Scale = 1, Parent = b})
             local parts = {}
             local function bar(w, rot)
                 local f = new("Frame", {
                     AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0),
                     Size = UDim2.new(0, w, 0, 2), Rotation = rot or 0, BackgroundColor3 = T.Sub, BorderSizePixel = 0, Parent = b,
                 })
+                round(f, 1)
                 table.insert(parts, f)
             end
             if kind == "min" then bar(12) else bar(14, 45) bar(14, -45) end
-            local function paint(c) for _, p in ipairs(parts) do p.BackgroundColor3 = c end end
-            b.MouseEnter:Connect(function() paint(T.Text) end)
-            b.MouseLeave:Connect(function() paint(T.Sub) end)
+            local function paint(c) for _, p in ipairs(parts) do tween(p, 0.2, {BackgroundColor3 = c}) end end
+            b.MouseButton1Down:Connect(function()
+                tween(s, 0.09, {Scale = 0.88})
+                tween(b, 0.1, {BackgroundTransparency = 0.4})
+            end)
+            local function up()
+                tween(s, 0.3, {Scale = 1}, Enum.EasingStyle.Back)
+                tween(b, 0.3, {BackgroundTransparency = 1})
+            end
+            b.MouseButton1Up:Connect(up)
+            b.MouseLeave:Connect(up)
             return b, paint
         end
-        local minBtn = iconBtn(-80, "min")
-        local closeBtn, paintClose = iconBtn(-40, "close")
+        local minBtn = iconBtn(-58, "min")
+        local closeBtn, paintClose = iconBtn(-20, "close")
         makeDraggable(header, main)
 
-        -- tombol melayang untuk buka/tutup menu
+        -- tombol P untuk buka/tutup menu
         local float = new("Frame", {
-            Name = "Float", Size = UDim2.new(0, 44, 0, 44), Position = UDim2.new(0, 10, 0.5, -22),
-            BackgroundColor3 = T.Surface, BorderSizePixel = 0, Parent = gui,
+            Name = "Float", Size = UDim2.new(0, 46, 0, 46), AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0, 33, 0.5, 0), BackgroundColor3 = WHITE, BorderSizePixel = 0, Parent = gui,
         })
-        round(float, 10)
-        stroke(float, T.Line, 1, 0)
+        round(float, 14)
+        grad(float, 45)
+        stroke(float, WHITE, 1, 0.75)
+        local floatScale = new("UIScale", {Scale = 1, Parent = float})
         text(float, {
-            Size = UDim2.new(1, 0, 1, 0), TextXAlignment = Enum.TextXAlignment.Center, Font = BOLD, TextSize = 18,
-            TextColor3 = T.Accent, Text = "P",
+            Size = UDim2.new(1, 0, 1, 0), TextXAlignment = Enum.TextXAlignment.Center, Font = BOLD, TextSize = 20,
+            TextColor3 = WHITE, Text = "P",
         })
+        float.InputBegan:Connect(function(i)
+            if isPress(i) then
+                tween(floatScale, 0.09, {Scale = 0.88})
+                i.Changed:Connect(function()
+                    if i.UserInputState == Enum.UserInputState.End then
+                        tween(floatScale, 0.3, {Scale = 1}, Enum.EasingStyle.Back)
+                    end
+                end)
+            end
+        end)
 
         local visible = true
         local function setVisible(v)
             visible = v
             if v then
                 main.Visible = true
-                scale.Scale = 0.95
-                tween(scale, 0.12, {Scale = 1})
+                scale.Scale = 0.92
+                tween(scale, 0.3, {Scale = 1}, Enum.EasingStyle.Back)
             else
-                tween(scale, 0.1, {Scale = 0.95})
-                task.delay(0.1, function()
+                tween(scale, 0.14, {Scale = 0.92}, Enum.EasingStyle.Quad)
+                task.delay(0.14, function()
                     if not visible and main.Parent then main.Visible = false end
                 end)
             end
@@ -579,53 +620,81 @@ do
         -- toast
         toastHolder = new("Frame", {
             AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10),
-            Size = UDim2.new(0, 250, 1, -20), BackgroundTransparency = 1, Parent = gui,
+            Size = UDim2.new(0, 260, 1, -20), BackgroundTransparency = 1, Parent = gui,
         })
         new("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = toastHolder})
 
         -- tab strip + konten
-        new("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 0, 44), BackgroundColor3 = T.Line, BorderSizePixel = 0, Parent = main})
+        new("Frame", {Size = UDim2.new(1, -24, 0, 1), Position = UDim2.new(0, 12, 0, 44), BackgroundColor3 = T.Line, BackgroundTransparency = 0.4, BorderSizePixel = 0, Parent = main})
         local tabBar = new("Frame", {Position = UDim2.new(0, 0, 0, 45), Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 1, Parent = main})
-        new("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, Parent = tabBar})
-        padding(tabBar, 4, 0, 4, 0)
-        new("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 0, 83), BackgroundColor3 = T.Line, BorderSizePixel = 0, Parent = main})
+        local tabList = new("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, Parent = tabBar})
+        padding(tabBar, 6, 0, 6, 0)
+        new("Frame", {Size = UDim2.new(1, -24, 0, 1), Position = UDim2.new(0, 12, 0, 83), BackgroundColor3 = T.Line, BackgroundTransparency = 0.4, BorderSizePixel = 0, Parent = main})
         local content = new("Frame", {Position = UDim2.new(0, 0, 0, 84), Size = UDim2.new(1, 0, 1, -84), BackgroundTransparency = 1, Parent = main})
+
+        -- garis aktif yang meluncur antar tab
+        local indicator = new("Frame", {
+            Size = UDim2.new(0, 20, 0, 3), Position = UDim2.new(0, 0, 1, -3), BackgroundColor3 = WHITE,
+            BorderSizePixel = 0, ZIndex = 3, Parent = tabBar,
+        })
+        round(indicator, 2)
+        grad(indicator, 0)
 
         local Window = {}
         local tabs = {}
 
-        local function selectTab(t)
+        local function moveIndicator(btn, instant)
+            task.spawn(function()
+                if instant then task.wait(0.12) end
+                if not btn.Parent then return end
+                local s = scale.Scale
+                if s <= 0 then s = 1 end
+                local x = (btn.AbsolutePosition.X - tabBar.AbsolutePosition.X) / s
+                local w = btn.AbsoluteSize.X / s
+                local goalPos = UDim2.new(0, x + 14, 1, -3)
+                local goalSize = UDim2.new(0, math.max(w - 28, 8), 0, 3)
+                if instant then
+                    indicator.Position, indicator.Size = goalPos, goalSize
+                else
+                    tween(indicator, 0.32, {Position = goalPos, Size = goalSize})
+                end
+            end)
+        end
+
+        local function selectTab(t, instant)
             for _, x in ipairs(tabs) do
                 local on = (x == t)
-                x.page.Visible = on
-                x.under.Visible = on
-                x.btn.TextColor3 = on and T.Text or T.Sub
+                if on and not x.page.Visible then
+                    x.page.Position = UDim2.new(0, 0, 0, 10)
+                    x.page.Visible = true
+                    tween(x.page, 0.3, {Position = UDim2.new(0, 0, 0, 0)})
+                elseif not on then
+                    x.page.Visible = false
+                end
+                tween(x.btn, 0.2, {TextColor3 = on and T.Text or T.Sub})
             end
+            moveIndicator(t.btn, instant)
         end
 
         function Window:CreateTab(name)
             local btn = new("TextButton", {
                 Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1,
-                AutoButtonColor = false, Font = FONT, TextSize = 13, TextColor3 = T.Sub,
-                Text = tostring(name), LayoutOrder = #tabs + 1, Parent = tabBar,
+                AutoButtonColor = false, Font = BOLD, TextSize = 12, TextColor3 = T.Sub,
+                Text = string.upper(tostring(name)), LayoutOrder = #tabs + 1, Parent = tabBar,
             })
             padding(btn, 14, 0, 14, 0)
-            local under = new("Frame", {
-                Size = UDim2.new(1, 0, 0, 2), Position = UDim2.new(0, 0, 1, -2), BackgroundColor3 = T.Accent,
-                BorderSizePixel = 0, Visible = false, Parent = btn,
-            })
             local page = new("ScrollingFrame", {
-                Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2,
-                ScrollBarImageColor3 = T.Sub, CanvasSize = UDim2.new(0, 0, 0, 0),
+                Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
+                ScrollBarImageColor3 = T.Mid, CanvasSize = UDim2.new(0, 0, 0, 0),
                 AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false, Parent = content,
             })
-            padding(page, 14, 2, 16, 14)
+            padding(page, 14, 4, 16, 14)
             new("UIListLayout", {Padding = UDim.new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder, Parent = page})
 
-            local tabData = {btn = btn, under = under, page = page}
+            local tabData = {btn = btn, page = page}
             table.insert(tabs, tabData)
             btn.MouseButton1Click:Connect(function() selectTab(tabData) end)
-            if #tabs == 1 then selectTab(tabData) end
+            if #tabs == 1 then selectTab(tabData, true) end
 
             local Tab = {}
             local order = 0
@@ -636,29 +705,41 @@ do
                     Size = UDim2.new(1, 0, 0, h), BackgroundTransparency = 1, BorderSizePixel = 0,
                     LayoutOrder = nextOrder(), Parent = page,
                 })
+                local glow = new("Frame", {
+                    Size = UDim2.new(1, 0, 1, -2), BackgroundColor3 = T.Mid, BackgroundTransparency = 1,
+                    BorderSizePixel = 0, ZIndex = 0, Parent = f,
+                })
+                round(glow, 8)
                 new("Frame", {
                     Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = T.Line,
-                    BorderSizePixel = 0, Parent = f,
+                    BackgroundTransparency = 0.5, BorderSizePixel = 0, Parent = f,
                 })
-                return f
+                return f, glow
             end
-            local function rowLabel(r, txt)
+            local function glowFx(hit, glow)
+                hit.MouseButton1Down:Connect(function() tween(glow, 0.12, {BackgroundTransparency = 0.88}) end)
+                local function up() tween(glow, 0.35, {BackgroundTransparency = 1}) end
+                hit.MouseButton1Up:Connect(up)
+                hit.MouseLeave:Connect(up)
+            end
+            local function rowLabel(r, txt, h)
                 return text(r, {
-                    Position = UDim2.new(0, 0, 0, 0), Size = UDim2.new(1, -56, 0, 46),
+                    Position = UDim2.new(0, 2, 0, 0), Size = UDim2.new(1, -54, 0, h or 46),
                     TextTruncate = Enum.TextTruncate.AtEnd, Text = tostring(txt),
                 })
             end
 
             function Tab:CreateDivider()
-                new("Frame", {Size = UDim2.new(1, 0, 0, 6), BackgroundTransparency = 1, LayoutOrder = nextOrder(), Parent = page})
+                new("Frame", {Size = UDim2.new(1, 0, 0, 4), BackgroundTransparency = 1, LayoutOrder = nextOrder(), Parent = page})
             end
 
             function Tab:CreateSection(txt)
-                local r = new("Frame", {Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1, LayoutOrder = nextOrder(), Parent = page})
-                text(r, {
-                    Position = UDim2.new(0, 0, 0, 0), Size = UDim2.new(1, 0, 1, -6), Font = BOLD, TextSize = 11,
-                    TextColor3 = T.Accent, TextYAlignment = Enum.TextYAlignment.Bottom, Text = string.upper(tostring(txt)),
+                local r = new("Frame", {Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, LayoutOrder = nextOrder(), Parent = page})
+                local l = text(r, {
+                    Position = UDim2.new(0, 2, 0, 0), Size = UDim2.new(1, -4, 1, -5), Font = BOLD, TextSize = 12,
+                    TextColor3 = WHITE, TextYAlignment = Enum.TextYAlignment.Bottom, Text = string.upper(tostring(txt)),
                 })
+                grad(l, 0)
             end
 
             function Tab:CreateLabel(txt)
@@ -666,16 +747,15 @@ do
                     Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 13, TextColor3 = T.Sub,
                     TextWrapped = true, Text = tostring(txt), LayoutOrder = nextOrder(),
                 })
-                padding(l, 0, 6, 0, 6)
+                padding(l, 2, 6, 2, 6)
                 return {Set = function(_, t) l.Text = tostring(t) end}
             end
 
-            -- baris "nama .... nilai" untuk info akun / lisensi
             function Tab:CreateStat(name, value)
                 local r = row(38)
-                text(r, {Size = UDim2.new(0.45, 0, 1, -1), TextSize = 13, TextColor3 = T.Sub, Text = tostring(name)})
+                text(r, {Position = UDim2.new(0, 2, 0, 0), Size = UDim2.new(0.45, 0, 1, -1), TextSize = 13, TextColor3 = T.Sub, Text = tostring(name)})
                 local v = text(r, {
-                    Position = UDim2.new(0.45, 0, 0, 0), Size = UDim2.new(0.55, 0, 1, -1), TextSize = 13,
+                    Position = UDim2.new(0.45, 0, 0, 0), Size = UDim2.new(0.55, -2, 1, -1), TextSize = 13,
                     TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd, Text = tostring(value or ""),
                 })
                 return {Set = function(_, t, kind)
@@ -689,9 +769,10 @@ do
                     Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
                     LayoutOrder = nextOrder(), Parent = page,
                 })
-                padding(f, 0, 8, 0, 8)
-                new("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = f})
-                text(f, {Size = UDim2.new(1, 0, 0, 18), Font = BOLD, Text = tostring(o.Title or ""), LayoutOrder = 1})
+                padding(f, 2, 8, 2, 8)
+                new("UIListLayout", {Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder, Parent = f})
+                local t1 = text(f, {Size = UDim2.new(1, 0, 0, 20), Font = BOLD, TextColor3 = WHITE, Text = tostring(o.Title or ""), LayoutOrder = 1})
+                grad(t1, 0)
                 text(f, {
                     Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 13, TextColor3 = T.Sub,
                     TextWrapped = true, Text = tostring(o.Content or ""), LayoutOrder = 2,
@@ -699,20 +780,23 @@ do
             end
 
             function Tab:CreateButton(o)
-                local r = row(52)
-                local primary = (o.Style == "primary")
-                local base = primary and T.Accent or T.Raised
-                local b = new("TextButton", {
-                    Size = UDim2.new(1, 0, 0, 36), Position = UDim2.new(0, 0, 0, 8), BackgroundColor3 = base,
-                    BorderSizePixel = 0, AutoButtonColor = false, Font = BOLD, TextSize = 13,
-                    TextColor3 = primary and T.OnAccent or T.Text, Text = tostring(o.Name), Parent = r,
+                local r = row(54)
+                local holder = new("Frame", {
+                    Size = UDim2.new(1, 0, 0, 38), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -1),
+                    BackgroundTransparency = 1, Parent = r,
                 })
-                round(b, 7)
-                if not primary then stroke(b, T.Line, 1, 0) end
-                local function up() tween(b, 0.1, {BackgroundColor3 = base}) end
-                b.MouseButton1Down:Connect(function()
-                    tween(b, 0.05, {BackgroundColor3 = primary and Color3.fromRGB(205, 144, 56) or T.Line})
-                end)
+                local bg = new("Frame", {Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 1, Parent = holder})
+                round(bg, 10)
+                local g = grad(bg, 0)
+                stroke(bg, WHITE, 1, 0.85)
+                local b = new("TextButton", {
+                    Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, AutoButtonColor = false, Font = BOLD, TextSize = 14,
+                    TextColor3 = WHITE, Text = tostring(o.Name), ZIndex = 2, Parent = holder,
+                })
+                local s = new("UIScale", {Scale = 1, Parent = holder})
+                pressFx(b, s, 0.96)
+                b.MouseButton1Down:Connect(function() tween(g, 0.15, {Rotation = 40}) end)
+                local function up() tween(g, 0.4, {Rotation = 0}) end
                 b.MouseButton1Up:Connect(up)
                 b.MouseLeave:Connect(up)
                 b.MouseButton1Click:Connect(function() fire(o.Callback) end)
@@ -720,30 +804,42 @@ do
 
             function Tab:CreateToggle(o)
                 local state = (o.CurrentValue == true)
-                local r = row(46)
+                local r, glow = row(46)
                 rowLabel(r, o.Name)
                 local track = new("Frame", {
-                    Size = UDim2.new(0, 38, 0, 22), Position = UDim2.new(1, -38, 0.5, -11),
-                    BackgroundColor3 = state and T.Accent or T.Raised, BorderSizePixel = 0, Parent = r,
+                    Size = UDim2.new(0, 44, 0, 24), Position = UDim2.new(1, -44, 0.5, -12),
+                    BackgroundColor3 = T.Raised, BorderSizePixel = 0, Parent = r,
                 })
-                round(track, 11)
-                local ts = stroke(track, state and T.Accent or T.Line, 1, 0)
+                round(track, 12)
+                stroke(track, T.Line, 1, 0)
+                local fill = new("Frame", {
+                    Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = WHITE, BackgroundTransparency = state and 0 or 1,
+                    BorderSizePixel = 0, Parent = track,
+                })
+                round(fill, 12)
+                grad(fill, 0)
                 local knob = new("Frame", {
-                    Size = UDim2.new(0, 16, 0, 16), Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8),
-                    BackgroundColor3 = state and T.OnAccent or T.Sub, BorderSizePixel = 0, Parent = track,
+                    Size = UDim2.new(0, 18, 0, 18), AnchorPoint = Vector2.new(state and 1 or 0, 0.5),
+                    Position = state and UDim2.new(1, -3, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
+                    BackgroundColor3 = state and WHITE or Color3.fromRGB(170, 174, 214), BorderSizePixel = 0, ZIndex = 2, Parent = track,
                 })
-                round(knob, 8)
+                round(knob, 9)
                 local hit = new("TextButton", {Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", Parent = r})
+                glowFx(hit, glow)
+                hit.MouseButton1Down:Connect(function() tween(knob, 0.12, {Size = UDim2.new(0, 24, 0, 18)}) end)
+                local function release() tween(knob, 0.3, {Size = UDim2.new(0, 18, 0, 18)}, Enum.EasingStyle.Back) end
+                hit.MouseButton1Up:Connect(release)
+                hit.MouseLeave:Connect(release)
 
                 local function set(v, silent)
                     v = (v == true)
                     if v == state then return end
                     state = v
-                    tween(track, 0.12, {BackgroundColor3 = state and T.Accent or T.Raised})
-                    tween(ts, 0.12, {Color = state and T.Accent or T.Line})
-                    tween(knob, 0.12, {
-                        Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8),
-                        BackgroundColor3 = state and T.OnAccent or T.Sub,
+                    tween(fill, 0.3, {BackgroundTransparency = state and 0 or 1})
+                    tween(knob, 0.3, {
+                        AnchorPoint = Vector2.new(state and 1 or 0, 0.5),
+                        Position = state and UDim2.new(1, -3, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
+                        BackgroundColor3 = state and WHITE or Color3.fromRGB(170, 174, 214),
                     })
                     if not silent then fire(o.Callback, state) end
                     queueSave()
@@ -758,36 +854,44 @@ do
                 local inc = o.Increment or 1
                 local value = math.clamp(o.CurrentValue or min, min, max)
                 local suffix = o.Suffix or ""
-                local r = row(62)
+                local r, glow = row(64)
                 text(r, {
-                    Position = UDim2.new(0, 0, 0, 4), Size = UDim2.new(1, -86, 0, 24),
+                    Position = UDim2.new(0, 2, 0, 4), Size = UDim2.new(1, -86, 0, 26),
                     TextTruncate = Enum.TextTruncate.AtEnd, Text = tostring(o.Name),
                 })
                 local valLbl = text(r, {
-                    Position = UDim2.new(1, -82, 0, 4), Size = UDim2.new(0, 82, 0, 24),
-                    TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = T.Accent, Font = BOLD, TextSize = 13,
+                    Position = UDim2.new(1, -82, 0, 4), Size = UDim2.new(0, 82, 0, 26),
+                    TextXAlignment = Enum.TextXAlignment.Right, Font = BOLD, TextSize = 13, TextColor3 = WHITE,
                 })
+                grad(valLbl, 0)
                 local track = new("Frame", {
-                    Position = UDim2.new(0, 0, 0, 42), Size = UDim2.new(1, 0, 0, 4),
+                    Position = UDim2.new(0, 2, 0, 44), Size = UDim2.new(1, -4, 0, 6),
                     BackgroundColor3 = T.Raised, BorderSizePixel = 0, Parent = r,
                 })
-                round(track, 2)
-                local fill = new("Frame", {Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = T.Accent, BorderSizePixel = 0, Parent = track})
-                round(fill, 2)
+                round(track, 3)
+                local fill = new("Frame", {Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = WHITE, BorderSizePixel = 0, Parent = track})
+                round(fill, 3)
+                grad(fill, 0)
                 local thumb = new("Frame", {
-                    Size = UDim2.new(0, 14, 0, 14), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0.5, 0),
-                    BackgroundColor3 = T.Text, BorderSizePixel = 0, Parent = track,
+                    Size = UDim2.new(0, 16, 0, 16), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0.5, 0),
+                    BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 2, Parent = track,
                 })
-                round(thumb, 7)
+                round(thumb, 8)
+                stroke(thumb, T.Mid, 2, 0.2)
                 local hit = new("TextButton", {
-                    Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 0, 28),
+                    Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 0, 30),
                     BackgroundTransparency = 1, Text = "", Parent = r,
                 })
 
-                local function render()
+                local function render(animate)
                     local rel = (max > min) and ((value - min) / (max - min)) or 0
-                    fill.Size = UDim2.new(rel, 0, 1, 0)
-                    thumb.Position = UDim2.new(rel, 0, 0.5, 0)
+                    if animate then
+                        tween(fill, 0.1, {Size = UDim2.new(rel, 0, 1, 0)}, Enum.EasingStyle.Quad)
+                        tween(thumb, 0.1, {Position = UDim2.new(rel, 0, 0.5, 0)}, Enum.EasingStyle.Quad)
+                    else
+                        fill.Size = UDim2.new(rel, 0, 1, 0)
+                        thumb.Position = UDim2.new(rel, 0, 0.5, 0)
+                    end
                     valLbl.Text = tostring(value) .. suffix
                 end
                 local function set(v, silent)
@@ -795,11 +899,11 @@ do
                     v = math.floor(v * 100 + 0.5) / 100
                     if v == value then return end
                     value = v
-                    render()
+                    render(true)
                     if not silent then fire(o.Callback, v) end
                     queueSave()
                 end
-                render()
+                render(false)
 
                 local sliding, dragInput = false, nil
                 local function fromX(x)
@@ -812,11 +916,15 @@ do
                     if isPress(i) then
                         sliding, dragInput = true, i
                         page.ScrollingEnabled = false
+                        tween(thumb, 0.15, {Size = UDim2.new(0, 22, 0, 22)}, Enum.EasingStyle.Back)
+                        tween(glow, 0.12, {BackgroundTransparency = 0.9})
                         fromX(i.Position.X)
                         i.Changed:Connect(function()
                             if i.UserInputState == Enum.UserInputState.End then
                                 sliding = false
                                 page.ScrollingEnabled = true
+                                tween(thumb, 0.3, {Size = UDim2.new(0, 16, 0, 16)}, Enum.EasingStyle.Back)
+                                tween(glow, 0.35, {BackgroundTransparency = 1})
                             end
                         end)
                     end
@@ -838,16 +946,17 @@ do
                     local hh, ss = color:ToHSV()
                     if ss > 0.05 then hue = hh end
                 end
-                local r = row(46)
+                local r, glow = row(46)
                 r.ClipsDescendants = true
                 rowLabel(r, o.Name)
                 local sw = new("Frame", {
-                    Size = UDim2.new(0, 22, 0, 22), Position = UDim2.new(1, -22, 0, 12),
+                    Size = UDim2.new(0, 26, 0, 26), Position = UDim2.new(1, -26, 0, 10),
                     BackgroundColor3 = color, BorderSizePixel = 0, Parent = r,
                 })
-                round(sw, 6)
-                stroke(sw, T.Line, 1, 0)
+                round(sw, 8)
+                stroke(sw, WHITE, 1.5, 0.6)
                 local hit = new("TextButton", {Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1, Text = "", Parent = r})
+                glowFx(hit, glow)
 
                 local panel = new("Frame", {Position = UDim2.new(0, 0, 0, 52), Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1, Parent = r})
                 local presets = new("Frame", {Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, Parent = panel})
@@ -873,10 +982,10 @@ do
                     Parent = hueBar,
                 })
                 local hueKnob = new("Frame", {
-                    Size = UDim2.new(0, 4, 1, 8), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(hue, 0, 0.5, 0),
-                    BackgroundColor3 = T.Text, BorderSizePixel = 0, Parent = hueBar,
+                    Size = UDim2.new(0, 6, 1, 8), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(hue, 0, 0.5, 0),
+                    BackgroundColor3 = WHITE, BorderSizePixel = 0, Parent = hueBar,
                 })
-                round(hueKnob, 2)
+                round(hueKnob, 3)
                 stroke(hueKnob, T.Bg, 1, 0)
                 local hueHit = new("TextButton", {
                     Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 0, 34),
@@ -886,7 +995,7 @@ do
                 local function apply(c, silent)
                     if c == color then return end
                     color = c
-                    sw.BackgroundColor3 = c
+                    tween(sw, 0.2, {BackgroundColor3 = c})
                     local hh, ss = c:ToHSV()
                     if ss > 0.05 then
                         hue = hh
@@ -906,7 +1015,7 @@ do
                         BackgroundColor3 = pc, Text = "", AutoButtonColor = false, BorderSizePixel = 0,
                         LayoutOrder = idx, Parent = presets,
                     })
-                    round(s, 6)
+                    round(s, 8)
                     s.MouseButton1Click:Connect(function() apply(pc) end)
                 end
 
@@ -941,7 +1050,7 @@ do
                 local open = false
                 hit.MouseButton1Click:Connect(function()
                     open = not open
-                    tween(r, 0.15, {Size = UDim2.new(1, 0, 0, open and 120 or 46)})
+                    tween(r, 0.3, {Size = UDim2.new(1, 0, 0, open and 120 or 46)})
                 end)
 
                 if o.Flag then Flags[o.Flag] = {Get = function() return color end, Set = apply} end
@@ -951,48 +1060,55 @@ do
             function Tab:CreateDropdown(o)
                 local options = o.Options or {}
                 local selected = nil
-                local r = row(46)
+                local r, glow = row(46)
                 r.ClipsDescendants = true
-                text(r, {Position = UDim2.new(0, 2, 0, 0), Size = UDim2.new(0.45, 0, 0, 46), TextSize = 14, TextTruncate = Enum.TextTruncate.AtEnd, Text = tostring(o.Name)})
+                text(r, {Position = UDim2.new(0, 2, 0, 0), Size = UDim2.new(0.45, 0, 0, 46), TextTruncate = Enum.TextTruncate.AtEnd, Text = tostring(o.Name)})
                 local valLbl = text(r, {
                     Position = UDim2.new(0.45, 0, 0, 0), Size = UDim2.new(0.55, -26, 0, 46), TextXAlignment = Enum.TextXAlignment.Right,
-                    TextColor3 = T.Accent, TextTruncate = Enum.TextTruncate.AtEnd, Text = "Pilih...",
+                    Font = BOLD, TextSize = 13, TextColor3 = WHITE, TextTruncate = Enum.TextTruncate.AtEnd, Text = "Pilih...",
                 })
+                grad(valLbl, 0)
                 local arrow = text(r, {
                     Position = UDim2.new(1, -22, 0, 0), Size = UDim2.new(0, 22, 0, 46), TextXAlignment = Enum.TextXAlignment.Center,
-                    TextColor3 = T.Sub, Text = "+",
+                    Font = BOLD, TextColor3 = T.Sub, Text = "+",
                 })
                 local hit = new("TextButton", {Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1, Text = "", Parent = r})
+                glowFx(hit, glow)
                 local list = new("ScrollingFrame", {
                     Position = UDim2.new(0, 0, 0, 50), Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, BorderSizePixel = 0,
-                    ScrollBarThickness = 3, ScrollBarImageColor3 = T.Sub, CanvasSize = UDim2.new(0, 0, 0, 0),
+                    ScrollBarThickness = 3, ScrollBarImageColor3 = T.Mid, CanvasSize = UDim2.new(0, 0, 0, 0),
                     AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = r,
                 })
-                new("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list})
+                new("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list})
 
                 local open = false
                 local function applyHeight()
-                    local lh = math.max(math.min(#options, 4) * 36, 36)
+                    local lh = math.max(math.min(#options, 4) * 37, 36)
                     list.Size = UDim2.new(1, 0, 0, lh)
                     arrow.Text = open and "-" or "+"
-                    tween(r, 0.15, {Size = UDim2.new(1, 0, 0, open and (46 + 6 + lh) or 46)})
+                    tween(r, 0.3, {Size = UDim2.new(1, 0, 0, open and (46 + 6 + lh) or 46)})
                 end
                 local build
                 build = function()
                     for _, ch in ipairs(list:GetChildren()) do
-                        if ch:IsA("TextButton") or ch:IsA("TextLabel") then ch:Destroy() end
+                        if ch:IsA("Frame") or ch:IsA("TextLabel") then ch:Destroy() end
                     end
                     if #options == 0 then
                         text(list, {Size = UDim2.new(1, 0, 0, 34), TextColor3 = T.Sub, Text = "Tidak ada player lain"})
                     end
                     for i, name in ipairs(options) do
                         local on = (name == selected)
-                        local b = new("TextButton", {
-                            Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = on and T.Accent or T.Raised, BorderSizePixel = 0,
-                            AutoButtonColor = false, Font = FONT, TextSize = 14, TextColor3 = on and T.OnAccent or T.Text,
-                            TextXAlignment = Enum.TextXAlignment.Left, Text = "  " .. tostring(name), LayoutOrder = i, Parent = list,
+                        local item = new("Frame", {Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, LayoutOrder = i, Parent = list})
+                        local ibg = new("Frame", {
+                            Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = on and WHITE or T.Raised, BorderSizePixel = 0, ZIndex = 1, Parent = item,
                         })
-                        round(b, 5)
+                        round(ibg, 8)
+                        if on then grad(ibg, 0) end
+                        local b = new("TextButton", {
+                            Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, AutoButtonColor = false, Font = FONT, TextSize = 13,
+                            TextColor3 = on and WHITE or T.Text, TextXAlignment = Enum.TextXAlignment.Left,
+                            Text = "  " .. tostring(name), ZIndex = 2, Parent = item,
+                        })
                         b.MouseButton1Click:Connect(function()
                             selected = name
                             valLbl.Text = tostring(name)
@@ -1045,30 +1161,36 @@ do
             Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1,
             BorderSizePixel = 0, Active = true, Parent = kgui,
         })
-        tween(dim, 0.25, {BackgroundTransparency = 0.45})
+        tween(dim, 0.4, {BackgroundTransparency = 0.4})
 
         local vp = Camera.ViewportSize
         local W = math.clamp(math.floor(vp.X * 0.88), 300, 380)
         local card = new("Frame", {
             AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0),
             Size = UDim2.new(0, W, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-            BackgroundColor3 = T.Bg, BorderSizePixel = 0, Parent = kgui,
+            BackgroundColor3 = WHITE, BorderSizePixel = 0, Parent = kgui,
         })
-        round(card, 12)
-        stroke(card, T.Line, 1, 0)
-        padding(card, 22, 20, 22, 18)
-        local scale = new("UIScale", {Scale = 0.96, Parent = card})
-        tween(scale, 0.18, {Scale = 1})
+        round(card, 16)
+        new("UIGradient", {
+            Color = ColorSequence.new(Color3.fromRGB(22, 21, 48), Color3.fromRGB(11, 12, 27)),
+            Rotation = 90, Parent = card,
+        })
+        local cardStroke = stroke(card, WHITE, 1.5, 0.15)
+        grad(cardStroke, 45)
+        padding(card, 22, 22, 22, 20)
+        local scale = new("UIScale", {Scale = 0.9, Parent = card})
+        tween(scale, 0.45, {Scale = 1}, Enum.EasingStyle.Back)
         new("UIListLayout", {Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder, Parent = card})
 
-        -- judul (bagian ini juga jadi pegangan buat geser kartu)
-        local head = new("Frame", {Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1, LayoutOrder = 1, Parent = card})
-        text(head, {
-            Size = UDim2.new(1, 0, 0, 14), Font = BOLD, TextSize = 11, TextColor3 = T.Accent,
+        -- judul (juga jadi pegangan buat geser kartu)
+        local head = new("Frame", {Size = UDim2.new(1, 0, 0, 48), BackgroundTransparency = 1, LayoutOrder = 1, Parent = card})
+        local eyebrow = text(head, {
+            Size = UDim2.new(1, 0, 0, 14), Font = BOLD, TextSize = 11, TextColor3 = WHITE,
             Text = string.upper(tostring(cfg.Eyebrow or "Akses premium")),
         })
+        grad(eyebrow, 0)
         text(head, {
-            Position = UDim2.new(0, 0, 0, 16), Size = UDim2.new(1, 0, 0, 30), Font = BOLD, TextSize = 22,
+            Position = UDim2.new(0, 0, 0, 18), Size = UDim2.new(1, 0, 0, 30), Font = BOLD, TextSize = 22,
             Text = tostring(cfg.Title or "Hub"),
         })
         makeDraggable(head, card)
@@ -1080,9 +1202,9 @@ do
 
         -- input key
         local inputWrap = new("Frame", {
-            Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = T.Surface, BorderSizePixel = 0, LayoutOrder = 3, Parent = card,
+            Size = UDim2.new(1, 0, 0, 46), BackgroundColor3 = T.Panel, BorderSizePixel = 0, LayoutOrder = 3, Parent = card,
         })
-        round(inputWrap, 8)
+        round(inputWrap, 10)
         local inputStroke = stroke(inputWrap, T.Line, 1, 0)
         local box = new("TextBox", {
             Position = UDim2.new(0, 14, 0, 0), Size = UDim2.new(1, -28, 1, 0), BackgroundTransparency = 1,
@@ -1090,8 +1212,8 @@ do
             PlaceholderColor3 = T.Sub, Text = tostring(cfg.Prefill or ""), ClearTextOnFocus = false,
             TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = inputWrap,
         })
-        box.Focused:Connect(function() tween(inputStroke, 0.12, {Color = T.Accent}) end)
-        box.FocusLost:Connect(function() tween(inputStroke, 0.12, {Color = T.Line}) end)
+        box.Focused:Connect(function() tween(inputStroke, 0.25, {Color = T.Mid, Thickness = 1.5}) end)
+        box.FocusLost:Connect(function() tween(inputStroke, 0.25, {Color = T.Line, Thickness = 1}) end)
 
         -- status
         local status = text(card, {
@@ -1099,20 +1221,34 @@ do
             Text = "", LayoutOrder = 4,
         })
 
-        -- tombol utama
+        -- tombol utama (gradasi di lapisan terpisah supaya teks tetap terbaca)
+        local submitHolder = new("Frame", {Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1, LayoutOrder = 5, Parent = card})
+        local submitBg = new("Frame", {Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 1, Parent = submitHolder})
+        round(submitBg, 10)
+        local submitGrad = grad(submitBg, 0)
+        stroke(submitBg, WHITE, 1, 0.85)
         local submit = new("TextButton", {
-            Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = T.Accent, BorderSizePixel = 0, AutoButtonColor = false,
-            Font = BOLD, TextSize = 14, TextColor3 = T.OnAccent, Text = "Verifikasi key", LayoutOrder = 5, Parent = card,
+            Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, AutoButtonColor = false, Font = BOLD, TextSize = 14,
+            TextColor3 = WHITE, Text = "Verifikasi key", ZIndex = 2, Parent = submitHolder,
         })
-        round(submit, 8)
+        local submitScale = new("UIScale", {Scale = 1, Parent = submitHolder})
+        pressFx(submit, submitScale, 0.96)
+        submit.MouseButton1Down:Connect(function() tween(submitGrad, 0.15, {Rotation = 40}) end)
+        local function submitUp() tween(submitGrad, 0.4, {Rotation = 0}) end
+        submit.MouseButton1Up:Connect(submitUp)
+        submit.MouseLeave:Connect(submitUp)
 
         -- tombol kedua
+        local getHolder = new("Frame", {Size = UDim2.new(1, 0, 0, 42), BackgroundTransparency = 1, LayoutOrder = 6, Parent = card})
+        local getBg = new("Frame", {Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = T.Raised, BorderSizePixel = 0, ZIndex = 1, Parent = getHolder})
+        round(getBg, 10)
+        stroke(getBg, T.Line, 1, 0)
         local getKey = new("TextButton", {
-            Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = T.Bg, BorderSizePixel = 0, AutoButtonColor = false,
-            Font = FONT, TextSize = 13, TextColor3 = T.Text, Text = "Ambil key", LayoutOrder = 6, Parent = card,
+            Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, AutoButtonColor = false, Font = FONT, TextSize = 13,
+            TextColor3 = T.Text, Text = "Ambil key", ZIndex = 2, Parent = getHolder,
         })
-        round(getKey, 8)
-        stroke(getKey, T.Line, 1, 0)
+        local getScale = new("UIScale", {Scale = 1, Parent = getHolder})
+        pressFx(getKey, getScale, 0.97)
 
         text(card, {
             Size = UDim2.new(1, 0, 0, 14), TextSize = 11, TextColor3 = T.Sub, TextXAlignment = Enum.TextXAlignment.Center,
@@ -1124,14 +1260,14 @@ do
 
         function Screen:SetStatus(msg, kind)
             status.Text = tostring(msg or "")
-            status.TextColor3 = (kind == "bad" and T.Bad) or (kind == "good" and T.Good) or T.Sub
+            tween(status, 0.2, {TextColor3 = (kind == "bad" and T.Bad) or (kind == "good" and T.Good) or T.Sub})
             if kind == "bad" then
                 task.spawn(function()
                     local base = card.Position
-                    for _, dx in ipairs({-8, 8, -5, 5, 0}) do
+                    for _, dx in ipairs({-9, 9, -6, 6, -3, 0}) do
                         if not card.Parent then return end
-                        card.Position = UDim2.new(base.X.Scale, base.X.Offset + dx, base.Y.Scale, base.Y.Offset)
-                        task.wait(0.035)
+                        tween(card, 0.05, {Position = UDim2.new(base.X.Scale, base.X.Offset + dx, base.Y.Scale, base.Y.Offset)}, Enum.EasingStyle.Sine)
+                        task.wait(0.05)
                     end
                     card.Position = base
                 end)
@@ -1141,13 +1277,13 @@ do
         function Screen:SetBusy(b)
             busy = b and true or false
             submit.Text = busy and "Memeriksa..." or "Verifikasi key"
-            tween(submit, 0.12, {BackgroundTransparency = busy and 0.55 or 0})
+            tween(submitBg, 0.25, {BackgroundTransparency = busy and 0.5 or 0})
         end
 
         function Screen:Destroy()
-            tween(dim, 0.2, {BackgroundTransparency = 1})
-            tween(scale, 0.15, {Scale = 0.95})
-            task.delay(0.22, function() kgui:Destroy() end)
+            tween(dim, 0.3, {BackgroundTransparency = 1})
+            tween(scale, 0.25, {Scale = 0.92}, Enum.EasingStyle.Quad)
+            task.delay(0.32, function() kgui:Destroy() end)
         end
 
         local function doSubmit()
@@ -1169,7 +1305,6 @@ do
     end
 end
 
-
 -- ================== TEAM CHECK (otomatis, ikut semua ESP) ==================
 local Teams = game:GetService("Teams")
 local function isTeammate(p)
@@ -1178,6 +1313,13 @@ local function isTeammate(p)
     if not myTeam or LocalPlayer.Neutral then return false end
     if #Teams:GetTeams() < 2 then return false end -- map tanpa tim / cuma 1 tim: semua dianggap lawan
     return p.Team == myTeam
+end
+
+-- Warna tim: lawan = MERAH, teman satu tim = BIRU
+local ENEMY_COLOR = Color3.fromRGB(255, 0, 0)
+local TEAM_COLOR  = Color3.fromRGB(0, 120, 255)
+local function getTeamColor(p)
+    return isTeammate(p) and TEAM_COLOR or ENEMY_COLOR
 end
 
 -- ================== ENGINE ACTIONS ==================
@@ -1285,7 +1427,6 @@ end)
 -- HOLOGRAM CHAMS
 local function applyChams(player)
     if player == LocalPlayer then return end
-    if isTeammate(player) then return end
     local char = player.Character
     if not char then return end
 
@@ -1295,9 +1436,9 @@ local function applyChams(player)
 
         local hl = Instance.new("Highlight")
         hl.Name = "ChamsHighlight"
-        hl.FillColor = chamsColor
+        hl.FillColor = getTeamColor(player)
         hl.FillTransparency = chamsTransparency
-        hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+        hl.OutlineColor = getTeamColor(player)
         hl.OutlineTransparency = 0
         hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
         hl.Adornee = char
@@ -1352,10 +1493,13 @@ task.spawn(function()
         if chamsEnabled then
             for _, p in ipairs(Players:GetPlayers()) do
                 if p ~= LocalPlayer then
-                    if isTeammate(p) then
-                        if chamsParts[p] then removeChams(p) end
-                    elseif p.Character and not (chamsParts[p] and chamsParts[p].Parent == p.Character) then
+                    if p.Character and not (chamsParts[p] and chamsParts[p].Parent == p.Character) then
                         applyChams(p)
+                    elseif chamsParts[p] then
+                        -- update warna kalau pemain pindah tim
+                        local c = getTeamColor(p)
+                        chamsParts[p].FillColor = c
+                        chamsParts[p].OutlineColor = c
                     end
                 end
             end
@@ -1602,11 +1746,7 @@ RunService.RenderStepped:Connect(function()
 
     for player, esp in pairs(ESPTable) do
         local box, name, distText, line, hBg, hFg = unpack(esp)
-        if isTeammate(player) then
-            box.Visible = false; name.Visible = false; distText.Visible = false
-            line.Visible = false; hBg.Visible = false; hFg.Visible = false
-            continue
-        end
+        local teamColor = getTeamColor(player)
         local char = player.Character
         if char and char:FindFirstChild("HumanoidRootPart") and char:FindFirstChild("Head") then
             local hrp = char.HumanoidRootPart
@@ -1636,7 +1776,7 @@ RunService.RenderStepped:Connect(function()
                 if espEnabled then
                     box.Size     = Vector2.new(width, height)
                     box.Position = Vector2.new(boxX, boxTopY)
-                    box.Color    = boxColor
+                    box.Color    = teamColor
                     box.Visible  = true
 
                     distText.Text     = math.floor(distance).."m"
@@ -1682,7 +1822,7 @@ RunService.RenderStepped:Connect(function()
                 local lineToY = math.clamp(top2.Y, 2, vp.Y - 2)
                 line.From    = Vector2.new(vp.X / 2, 0)
                 line.To      = Vector2.new(lineToX, lineToY)
-                line.Color   = lineColor
+                line.Color   = teamColor
                 line.Visible = true
             else
                 line.Visible = false
@@ -1692,10 +1832,7 @@ RunService.RenderStepped:Connect(function()
 
     if skeletonEnabled then
         for player, lines in pairs(SkeletonESP) do
-            if isTeammate(player) then
-                for _, ld in pairs(lines) do ld[1].Visible = false end
-                continue
-            end
+            local teamColor = getTeamColor(player)
             local char = player.Character
             if char and char:FindFirstChild("HumanoidRootPart") and myPos then
                 for _, lData in pairs(lines) do
@@ -1706,7 +1843,7 @@ RunService.RenderStepped:Connect(function()
                         if vis1 and vis2 then
                             l.From = Vector2.new(pos1.X, pos1.Y)
                             l.To = Vector2.new(pos2.X, pos2.Y)
-                            l.Color = Color3.fromRGB(255, 255, 255)
+                            l.Color = teamColor
                             l.Visible = true
                         else l.Visible = false end
                     else l.Visible = false end
@@ -1850,29 +1987,53 @@ local function loadMainScript()
 
     local AIM_RANGE = 250                                                   -- jarak maksimal (stud)
     local AIM_PARTS = {"Head", "UpperTorso", "Torso", "HumanoidRootPart"}   -- urutan prioritas bagian yang dibidik
+    local AIM_GRACE = 0.3                                                   -- detik: target tetap dikunci walau sekejap ketutup
     local AIM_BIND  = "PutzzAimbot"
-    local aimbotEnabled   = false
-    local aimbotTarget    = nil
+    local aimbotEnabled  = false
+    local aimbotTarget   = nil
+    local aimbotLastPart = nil
+    local aimbotLastSeen = 0
 
     local aimRayParams = RaycastParams.new()
     aimRayParams.FilterType = Enum.RaycastFilterType.Exclude
     aimRayParams.IgnoreWater = true
 
-    -- bagian tubuh musuh yang kelihatan di layar (dalam jarak, hidup, bukan tim, ga ketutup tembok)
-    local function getVisibleAimPart(p, camPos, myPos)
+    -- garis pandang bebas? viewmodel kamera, pemain lain, efek/peluru, dan part tembus ga dianggap tembok
+    local function lineClear(cam, from, to, targetChar)
+        local ignore = {LocalPlayer.Character, targetChar, cam}
+        local dir = to - from
+        for _ = 1, 6 do
+            aimRayParams.FilterDescendantsInstances = ignore
+            local hit = workspace:Raycast(from, dir, aimRayParams)
+            if not hit then return true end
+            local inst = hit.Instance
+            local model = inst:FindFirstAncestorOfClass("Model")
+            if model and model:FindFirstChildOfClass("Humanoid") then
+                table.insert(ignore, model)
+            else
+                local ok, passable = pcall(function() return (not inst.CanCollide) or inst.Transparency >= 0.8 end)
+                if ok and passable then
+                    table.insert(ignore, inst)
+                else
+                    return false
+                end
+            end
+        end
+        return false
+    end
+
+    -- bagian tubuh musuh yang kelihatan di layar (dalam jarak, hidup, bukan tim)
+    local function getVisibleAimPart(p, cam, camPos, myPos)
         if not p or p == LocalPlayer or isTeammate(p) then return nil end
         local char = p.Character
         local hum  = char and char:FindFirstChildOfClass("Humanoid")
         if not hum or hum.Health <= 0 then return nil end
-        aimRayParams.FilterDescendantsInstances = {LocalPlayer.Character, char}
         for _, name in ipairs(AIM_PARTS) do
             local part = char:FindFirstChild(name)
             if part and (part.Position - myPos).Magnitude <= AIM_RANGE then
-                local _, onScreen = Camera:WorldToViewportPoint(part.Position)
-                if onScreen then
-                    if not workspace:Raycast(camPos, part.Position - camPos, aimRayParams) then
-                        return part
-                    end
+                local _, onScreen = cam:WorldToViewportPoint(part.Position)
+                if onScreen and lineClear(cam, camPos, part.Position, char) then
+                    return part
                 end
             end
         end
@@ -1880,14 +2041,14 @@ local function loadMainScript()
     end
 
     -- pilih musuh terlihat yang paling dekat ke crosshair (tengah layar)
-    local function pickAimTarget(camPos, myPos)
-        local vp = Camera.ViewportSize
+    local function pickAimTarget(cam, camPos, myPos)
+        local vp = cam.ViewportSize
         local center = Vector2.new(vp.X / 2, vp.Y / 2)
         local bestPart, bestPlayer, bestScore = nil, nil, math.huge
         for _, p in ipairs(Players:GetPlayers()) do
-            local part = getVisibleAimPart(p, camPos, myPos)
+            local part = getVisibleAimPart(p, cam, camPos, myPos)
             if part then
-                local sp = Camera:WorldToViewportPoint(part.Position)
+                local sp = cam:WorldToViewportPoint(part.Position)
                 local score = (Vector2.new(sp.X, sp.Y) - center).Magnitude
                 if score < bestScore then
                     bestScore, bestPart, bestPlayer = score, part, p
@@ -1898,19 +2059,31 @@ local function loadMainScript()
     end
 
     local function aimbotStep()
+        local cam    = workspace.CurrentCamera   -- selalu ambil kamera terbaru (game bisa ganti kamera)
         local char   = LocalPlayer.Character
         local myRoot = char and char:FindFirstChild("HumanoidRootPart")
-        if not myRoot then return end
-        local camPos = Camera.CFrame.Position
+        if not (cam and myRoot) then return end
+        local camPos = cam.CFrame.Position
         local myPos  = myRoot.Position
+        local now    = os.clock()
 
-        -- target lama dipertahankan selama masih kelihatan; kalau hilang/mati langsung pindah ke musuh lain
-        local part = aimbotTarget and getVisibleAimPart(aimbotTarget, camPos, myPos)
+        local part = aimbotTarget and getVisibleAimPart(aimbotTarget, cam, camPos, myPos)
+        if part then
+            aimbotLastPart, aimbotLastSeen = part, now
+        elseif aimbotTarget and aimbotLastPart and now - aimbotLastSeen < AIM_GRACE then
+            -- sekejap ketutup (debu, voxel, efek): tetap ikut target, jangan dilepas
+            local tChar = aimbotTarget.Character
+            local h = tChar and tChar:FindFirstChildOfClass("Humanoid")
+            if h and h.Health > 0 and aimbotLastPart:IsDescendantOf(tChar) then
+                part = aimbotLastPart
+            end
+        end
         if not part then
-            part, aimbotTarget = pickAimTarget(camPos, myPos)
+            part, aimbotTarget = pickAimTarget(cam, camPos, myPos)
+            if part then aimbotLastPart, aimbotLastSeen = part, now end
         end
         if part then
-            Camera.CFrame = CFrame.new(camPos, part.Position)   -- snap instan, tanpa smoothing
+            cam.CFrame = CFrame.new(camPos, part.Position)   -- snap instan, tanpa smoothing
         end
     end
 
@@ -1920,10 +2093,11 @@ local function loadMainScript()
         Flag = "AimlockToggle",
         Callback = function(state)
             aimbotEnabled = state
-            aimbotTarget = nil
+            aimbotTarget, aimbotLastPart = nil, nil
             pcall(function() RunService:UnbindFromRenderStep(AIM_BIND) end)
             if state then
-                RunService:BindToRenderStep(AIM_BIND, Enum.RenderPriority.Camera.Value + 1, function()
+                -- priority paling akhir: jalan setelah semua script kamera game, jadi ga ditimpa
+                RunService:BindToRenderStep(AIM_BIND, Enum.RenderPriority.Last.Value, function()
                     local ok, err = pcall(aimbotStep)
                     if not ok then warn("[Aimbot] " .. tostring(err)) end
                 end)
